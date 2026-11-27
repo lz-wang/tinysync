@@ -128,8 +128,6 @@ curl -X POST -H "Authorization: Bearer $TINYSYNC_TOKEN" \
 
 其中 `dst_servers` 引用 primary Registry 配置名，`platforms` 省略时同步全部平台。`kind=git` 目前为规划中占位，创建请求会被拒绝。
 
-MCP 集成计划中：设置页保留占位入口。
-
 ## 备份与维护
 
 同一数据目录只能运行一个实例。执行数据库检查、备份或恢复前，请先停止服务：

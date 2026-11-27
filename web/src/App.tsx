@@ -47,7 +47,6 @@ export default function App() {
                     <Route path="settings/credentials" element={<SettingsPage />} />
                     <Route path="settings/shares" element={<SettingsPage />} />
                     <Route path="settings/tokens" element={<SettingsPage />} />
-                    <Route path="settings/mcp" element={<SettingsPage />} />
                     <Route path="*" element={<Navigate to="/" replace />} />
                 </Route>
             </Routes>
