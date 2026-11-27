@@ -13,11 +13,6 @@ import (
 	"tinysync/internal/oci/image"
 )
 
-// anonymousMirrorInfo 是访问 mirror 时使用的 registry 信息。
-// mirror 仅支持匿名访问，不继承源 registry 的凭据——把 Docker Hub 的用户名密码
-// 发给第三方 mirror host 是不合理的凭据边界。
-var anonymousMirrorInfo = &image.RegistryInfo{}
-
 // getDescriptorWithMirror 按 resolver 给出的源端访问策略取源镜像描述符：
 // 普通 registry 走 primary → mirrors；策略要求跳过 primary（docker.io 特判，
 // 由 Resolver.SourcePolicy 给出）时 mirrors 优先、全部失败后回退 primary
@@ -55,13 +50,13 @@ func (c *Client) getDescriptorWithMirror(ctx context.Context, repoName, tag stri
 
 			c.logger.Infof("attempting to use mirror: mirror_index=%d mirror=%s", i+1, mirrorAddr)
 
-			ref, err := parseReference(mirrorRepoName, tag, anonymousMirrorInfo)
+			ref, err := parseReference(mirrorRepoName, tag, &policy.MirrorInfo)
 			if err != nil {
 				lastErr = err
 				continue
 			}
 
-			opts := c.createRemoteOptions(ctx, anonymousMirrorInfo)
+			opts := c.createRemoteOptions(ctx, &policy.MirrorInfo)
 			desc, err := remote.Get(ref, opts...)
 			if err == nil {
 				c.logger.Infof("successfully connected to mirror: mirror_index=%d mirror=%s", i+1, mirrorAddr)

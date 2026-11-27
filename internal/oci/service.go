@@ -200,8 +200,8 @@ func (s *Service) validate(ctx context.Context, row Registry, skip *Registry) er
 			return fmt.Errorf("%w: mirror %s: at least one mirror address is required", ErrRegistryInvalid, row.Name)
 		}
 		for i, addr := range row.Mirrors {
-			if strings.TrimSpace(addr) == "" {
-				return fmt.Errorf("%w: mirror %s: mirror address %d cannot be empty", ErrRegistryInvalid, row.Name, i)
+			if !registry.ValidMirrorAddress(addr) {
+				return fmt.Errorf("%w: mirror address %d must be a registry hostname with optional port and path, without a URL scheme", ErrRegistryInvalid, i+1)
 			}
 		}
 		existing, err := s.repo.List(ctx)

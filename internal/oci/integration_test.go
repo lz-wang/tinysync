@@ -9,17 +9,23 @@ import (
 	"encoding/json"
 	"io"
 	"log"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/google/go-containerregistry/pkg/authn"
 	"github.com/google/go-containerregistry/pkg/name"
 	registrytest "github.com/google/go-containerregistry/pkg/registry"
+	v1 "github.com/google/go-containerregistry/pkg/v1"
+	"github.com/google/go-containerregistry/pkg/v1/empty"
+	"github.com/google/go-containerregistry/pkg/v1/mutate"
 	"github.com/google/go-containerregistry/pkg/v1/random"
 	"github.com/google/go-containerregistry/pkg/v1/remote"
 
 	"tinysync/internal/job"
 	"tinysync/internal/oci"
+	"tinysync/internal/oci/registry"
 	ocisqlite "tinysync/internal/oci/sqlite"
 	"tinysync/internal/storage"
 )
@@ -101,7 +107,7 @@ func newIntegrationEnv(t *testing.T) *integrationEnv {
 }
 
 // seedImage 向内存 registry 写入一个单平台随机镜像，返回摘要。
-func (e *integrationEnv) seedImage(t *testing.T, ref string) string {
+func (e *integrationEnv) seedImage(t *testing.T, ref string, opts ...remote.Option) string {
 	t.Helper()
 	img, err := random.Image(256, 2)
 	if err != nil {
@@ -111,7 +117,7 @@ func (e *integrationEnv) seedImage(t *testing.T, ref string) string {
 	if err != nil {
 		t.Fatalf("NewTag(%s): %v", ref, err)
 	}
-	if err := remote.Write(tag, img); err != nil {
+	if err := remote.Write(tag, img, opts...); err != nil {
 		t.Fatalf("remote.Write(%s): %v", ref, err)
 	}
 	digest, err := img.Digest()
@@ -119,6 +125,86 @@ func (e *integrationEnv) seedImage(t *testing.T, ref string) string {
 		t.Fatalf("img.Digest: %v", err)
 	}
 	return digest.String()
+}
+
+func TestIntegrationAuthenticatedMirror(t *testing.T) {
+	env := newIntegrationEnv(t)
+	ctx := context.Background()
+	credentials := &authn.Basic{Username: "mirror-user", Password: "mirror-password"}
+	reg := registrytest.New(registrytest.Logger(log.New(io.Discard, "", 0)))
+	mirror := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, password, ok := r.BasicAuth()
+		if !ok || user != credentials.Username || password != credentials.Password {
+			w.Header().Set("WWW-Authenticate", `Basic realm="mirror"`)
+			http.Error(w, "authentication required", http.StatusUnauthorized)
+			return
+		}
+		reg.ServeHTTP(w, r)
+	}))
+	t.Cleanup(mirror.Close)
+	mirrorHost := strings.TrimPrefix(mirror.URL, "http://")
+	// The upstream and destination use the local Registry. Only the mirror
+	// contains the source image, under its own repository prefix.
+	srcRepo := env.host + "/upstream/app"
+	srcRef := srcRepo + ":1.0"
+	wantDigest := env.seedImage(t, mirrorHost+"/cache/upstream/app:1.0", remote.WithAuth(credentials))
+	configured, err := env.svc.Create(ctx, oci.CreateInput{
+		Name:      "test-mirror",
+		Kind:      oci.KindMirror,
+		Host:      env.host,
+		Mirrors:   []string{mirrorHost + "/cache"},
+		Username:  credentials.Username,
+		Password:  credentials.Password,
+		PlainHTTP: true,
+	})
+	if err != nil {
+		t.Fatalf("create authenticated mirror: %v", err)
+	}
+	// Editing unrelated fields must retain the stored credentials.
+	newName := "renamed-mirror"
+	if _, err := env.svc.Update(ctx, configured.ID, oci.UpdateInput{Name: &newName}); err != nil {
+		t.Fatalf("update mirror: %v", err)
+	}
+
+	page, err := env.svc.ListRemoteTags(ctx, srcRepo, registry.SearchInput{}, "")
+	if err != nil || len(page.Items) != 1 || page.Items[0] != "1.0" {
+		t.Fatalf("paginated tags through authenticated mirror: %+v, %v", page, err)
+	}
+	tags, err := env.svc.ListTags(ctx, srcRepo)
+	if err != nil || tags.DefaultTag != "1.0" {
+		t.Fatalf("tags through authenticated mirror: %+v, %v", tags, err)
+	}
+	info, err := env.svc.InspectImage(ctx, srcRef, nil, "")
+	if err != nil || info.Digest != wantDigest || info.Mirror != mirrorHost+"/cache" || len(info.Platforms) != 1 {
+		t.Fatalf("inspect through authenticated mirror: %+v, %v", info, err)
+	}
+	child, err := remote.Image(mustTag(t, mirrorHost+"/cache/upstream/app:1.0"), remote.WithAuth(credentials))
+	if err != nil {
+		t.Fatalf("read authenticated mirror image: %v", err)
+	}
+	platform := info.Platforms[0]
+	index := mutate.AppendManifests(empty.Index, mutate.IndexAddendum{
+		Add: child,
+		Descriptor: v1.Descriptor{Platform: &v1.Platform{
+			OS: platform.OS, Architecture: platform.Architecture, Variant: platform.Variant,
+		}},
+	})
+	if err := remote.WriteIndex(mustTag(t, mirrorHost+"/cache/upstream/app:index"), index, remote.WithAuth(credentials)); err != nil {
+		t.Fatalf("seed authenticated mirror index: %v", err)
+	}
+	if inspected, err := env.svc.InspectImage(ctx, srcRepo+":index", &platform, ""); err != nil || inspected.Digest != wantDigest {
+		t.Fatalf("inspect platform through authenticated mirror: %v", err)
+	}
+
+	cfg := json.RawMessage(`{"src_images":["` + srcRef + `"],"dst_servers":["local"]}`)
+	result, err, _, items := env.runOnce(t, "run_authenticated_mirror", cfg)
+	if err != nil || len(items.items) != 1 || items.items[0].Status != job.ItemSucceeded {
+		t.Fatalf("copy through authenticated mirror: %s, %v", result.Result, err)
+	}
+	dest, err := remote.Head(mustTag(t, env.host+"/app:1.0"))
+	if err != nil || dest.Digest.String() != wantDigest {
+		t.Fatalf("destination digest does not match authenticated mirror image: %v", err)
+	}
 }
 
 // runOnce 以给定配置执行一轮镜像同步。

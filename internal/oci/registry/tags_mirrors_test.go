@@ -2,8 +2,14 @@ package registry
 
 import (
 	"context"
+	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"testing"
+
+	"tinysync/internal/oci/image"
 )
 
 func TestTagMirrorPaginationSourceBoundary(t *testing.T) {
@@ -46,5 +52,53 @@ func TestTagMirrorFirstPageFallback(t *testing.T) {
 	page, err := c.SearchTagsWithMirrors(context.Background(), primary+"/team/app", info, cfg, SearchInput{})
 	if err != nil || !reflect.DeepEqual(page.Items, []string{"a"}) || primaryCalls.Load() != 1 || failedCalls.Load() != 1 || mirrorCalls.Load() != 1 {
 		t.Fatalf("fallback: %+v %v", page, err)
+	}
+}
+
+func TestTagMirrorConnectionOptions(t *testing.T) {
+	const mirrorHost = "mirror.example.test:5000"
+	for _, tt := range []struct {
+		name  string
+		start func(http.Handler) *httptest.Server
+		info  image.RegistryInfo
+	}{
+		{"plain HTTP", httptest.NewServer, image.RegistryInfo{PlainHTTP: true}},
+		{"self-signed TLS", httptest.NewTLSServer, image.RegistryInfo{InsecureSkipVerify: true}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			server := tt.start(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/v2/":
+					w.WriteHeader(http.StatusOK)
+				case "/v2/library/nginx/tags/list":
+					w.Header().Set("Content-Type", "application/json")
+					_, _ = fmt.Fprint(w, `{"name":"library/nginx","tags":["stable"]}`)
+				default:
+					http.NotFound(w, r)
+				}
+			}))
+			defer server.Close()
+
+			client := NewClient(nopLogger{})
+			// Keep the actual client TLS settings while routing requests to the fixture.
+			// A non-loopback mirror hostname prevents the SDK's loopback HTTP fallback.
+			dial := func(ctx context.Context, network, addr string) (net.Conn, error) {
+				if addr != mirrorHost {
+					return nil, fmt.Errorf("unexpected registry dial: %s", addr)
+				}
+				return (&net.Dialer{}).DialContext(ctx, network, server.Listener.Addr().String())
+			}
+			for _, info := range []*image.RegistryInfo{{}, &tt.info} {
+				transport := client.createTransport(info)
+				transport.Proxy = nil
+				transport.DialContext = dial
+			}
+			cfg := newStaticResolver(map[string][]string{"docker.io": {mirrorHost}})
+			cfg.mirrorInfo = tt.info
+			page, err := client.SearchTagsWithMirrors(context.Background(), "docker.io/library/nginx", &image.RegistryInfo{}, cfg, SearchInput{})
+			if err != nil || !reflect.DeepEqual(page.Items, []string{"stable"}) {
+				t.Fatalf("mirror tags: %+v, %v", page, err)
+			}
+		})
 	}
 }

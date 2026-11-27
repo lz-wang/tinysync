@@ -121,7 +121,7 @@ func (c *Client) InspectImage(ctx context.Context, src *image.SrcImage, res Reso
 		c.logger.Infof("skipping primary registry for %s, will use mirrors directly", repoRef)
 	}
 
-	// Try mirrors (anonymous access — mirrors never inherit source credentials)
+	// Try mirrors with their configured connection options.
 	if len(policy.Mirrors) > 0 {
 		for i, mirrorAddr := range policy.Mirrors {
 			attemptedRegistries = append(attemptedRegistries, mirrorAddr)
@@ -130,7 +130,7 @@ func (c *Client) InspectImage(ctx context.Context, src *image.SrcImage, res Reso
 			c.logger.Infof("attempting to inspect image from mirror: mirror_index=%d mirror=%s image=%s",
 				i+1, mirrorAddr, mirrorRepoName+":"+src.Tag)
 
-			result, err := c.inspectImageWithRepo(ctx, mirrorRepoName, src.Tag, anonymousMirrorInfo)
+			result, err := c.inspectImageWithRepo(ctx, mirrorRepoName, src.Tag, &policy.MirrorInfo)
 			if err == nil {
 				c.logger.Infof("successfully inspected image from mirror: mirror_index=%d mirror=%s", i+1, mirrorAddr)
 				result.Mirror = mirrorAddr
@@ -201,7 +201,7 @@ func (c *Client) InspectImagePlatform(ctx context.Context, src *image.SrcImage, 
 			attemptedRegistries = append(attemptedRegistries, mirrorAddr)
 			mirrorRepoName := constructMirrorRepoName(src.RepoName, mirrorAddr)
 
-			result, err := c.inspectPlatformImageWithRepo(ctx, mirrorRepoName, src.Tag, anonymousMirrorInfo, platform)
+			result, err := c.inspectPlatformImageWithRepo(ctx, mirrorRepoName, src.Tag, &policy.MirrorInfo, platform)
 			if err == nil {
 				result.Mirror = mirrorAddr
 				return result, nil
@@ -307,7 +307,7 @@ func (c *Client) ListTags(ctx context.Context, repoName string, regInfo *image.R
 		for i, mirrorAddr := range policy.Mirrors {
 			attemptedRegistries = append(attemptedRegistries, mirrorAddr)
 			mirrorRepoName := constructMirrorRepoName(repoName, mirrorAddr)
-			tags, err := c.listTagsWithRepo(ctx, mirrorRepoName, anonymousMirrorInfo)
+			tags, err := c.listTagsWithRepo(ctx, mirrorRepoName, &policy.MirrorInfo)
 			if err == nil {
 				c.logger.Infof("successfully listed tags from mirror: mirror_index=%d mirror=%s", i+1, mirrorAddr)
 				return tags, nil

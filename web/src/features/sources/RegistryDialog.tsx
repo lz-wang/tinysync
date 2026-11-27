@@ -172,14 +172,14 @@ export default function RegistryDialog({
                     name: form.name.trim(),
                     kind: form.kind,
                     host: form.host.trim(),
+                    username: form.username.trim(),
                     insecure_skip_verify: form.insecureSkipVerify,
                     plain_http: form.plainHTTP,
                 }
+                if (form.password !== '') {
+                    input.password = form.password
+                }
                 if (form.kind === 'primary') {
-                    input.username = form.username.trim()
-                    if (form.password !== '') {
-                        input.password = form.password
-                    }
                     input.strip_registries = parseStripLines(form.stripText)
                     input.path_transform = form.pathTransformEnabled
                         ? { separator: form.pathSeparator, mode: form.pathMode }
@@ -193,17 +193,17 @@ export default function RegistryDialog({
             const patchBody: UpdateRegistryInput = {
                 name: form.name.trim(),
                 host: form.host.trim(),
+                username: form.username.trim(),
                 insecure_skip_verify: form.insecureSkipVerify,
                 plain_http: form.plainHTTP,
             }
+            // password 三态：勾选清除（空串）、输入替换、留空保留。
+            if (form.clearPassword) {
+                patchBody.password = ''
+            } else if (form.password !== '') {
+                patchBody.password = form.password
+            }
             if (form.kind === 'primary') {
-                patchBody.username = form.username.trim()
-                // password 三态：勾选清除（空串）、输入替换、留空保留。
-                if (form.clearPassword) {
-                    patchBody.password = ''
-                } else if (form.password !== '') {
-                    patchBody.password = form.password
-                }
                 patchBody.strip_registries = parseStripLines(form.stripText)
                 // path_transform 携带即替换（null = 清除转换配置）。
                 patchBody.path_transform = form.pathTransformEnabled
@@ -281,79 +281,73 @@ export default function RegistryDialog({
                             errors.host ??
                             (isPrimary
                                 ? '可携带命名空间，如 docker.cnb.cool/lzwang/mirrors'
-                                : '如 docker.io；该主机的拉取将优先尝试加速地址')
+                                : '如 docker.io')
                         }
                         sx={{ '& input': { fontFamily: 'monospace' } }}
                     />
+                    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+                        <TextField
+                            label="用户名"
+                            value={form.username}
+                            onChange={e => setField('username', e.target.value)}
+                            fullWidth
+                        />
+                        <TextField
+                            label="密码"
+                            type="password"
+                            value={form.password}
+                            onChange={e => setField('password', e.target.value)}
+                            fullWidth
+                            helperText={
+                                registry?.password_set ? '已设置；留空保留，输入替换' : undefined
+                            }
+                        />
+                    </Stack>
+                    {registry?.password_set && (
+                        <FormControlLabel
+                            control={
+                                <Checkbox
+                                    checked={form.clearPassword}
+                                    onChange={e => setField('clearPassword', e.target.checked)}
+                                />
+                            }
+                            label="清除已保存的密码"
+                        />
+                    )}
+                    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+                        <Tooltip
+                            {...switchTooltipProps}
+                            title="通过 HTTPS 连接时跳过服务器证书校验，连接仍使用 TLS 加密。适用于自签证书的内网服务；关闭时正常验证证书。"
+                        >
+                            <FormControlLabel
+                                control={
+                                    <Switch
+                                        checked={form.insecureSkipVerify}
+                                        onChange={e =>
+                                            setField('insecureSkipVerify', e.target.checked)
+                                        }
+                                    />
+                                }
+                                label="跳过 TLS 证书校验"
+                            />
+                        </Tooltip>
+                        <Tooltip
+                            {...switchTooltipProps}
+                            title="通过明文 HTTP 连接 Registry，适用于未配置 TLS 的内网服务。示例：仓库仅提供 http://registry.lan:5000 时开启。"
+                        >
+                            <FormControlLabel
+                                control={
+                                    <Switch
+                                        checked={form.plainHTTP}
+                                        onChange={e => setField('plainHTTP', e.target.checked)}
+                                    />
+                                }
+                                label="使用 Plain HTTP"
+                            />
+                        </Tooltip>
+                    </Stack>
                     {isPrimary ? (
                         <>
-                            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-                                <TextField
-                                    label="用户名"
-                                    value={form.username}
-                                    onChange={e => setField('username', e.target.value)}
-                                    fullWidth
-                                />
-                                <TextField
-                                    label="密码"
-                                    type="password"
-                                    value={form.password}
-                                    onChange={e => setField('password', e.target.value)}
-                                    fullWidth
-                                    helperText={
-                                        registry?.password_set
-                                            ? '已设置；留空保留，输入替换'
-                                            : undefined
-                                    }
-                                />
-                            </Stack>
-                            {registry?.password_set && (
-                                <FormControlLabel
-                                    control={
-                                        <Checkbox
-                                            checked={form.clearPassword}
-                                            onChange={e =>
-                                                setField('clearPassword', e.target.checked)
-                                            }
-                                        />
-                                    }
-                                    label="清除已保存的密码"
-                                />
-                            )}
-                            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-                                <Tooltip
-                                    {...switchTooltipProps}
-                                    title="通过 HTTPS 连接时跳过服务器证书校验，连接仍使用 TLS 加密。适用于自签证书的内网服务；关闭时正常验证证书。"
-                                >
-                                    <FormControlLabel
-                                        control={
-                                            <Switch
-                                                checked={form.insecureSkipVerify}
-                                                onChange={e =>
-                                                    setField('insecureSkipVerify', e.target.checked)
-                                                }
-                                            />
-                                        }
-                                        label="跳过 TLS 证书校验"
-                                    />
-                                </Tooltip>
-                                <Tooltip
-                                    {...switchTooltipProps}
-                                    title="通过明文 HTTP 连接 Registry，适用于未配置 TLS 的内网服务。示例：仓库仅提供 http://registry.lan:5000 时开启。"
-                                >
-                                    <FormControlLabel
-                                        control={
-                                            <Switch
-                                                checked={form.plainHTTP}
-                                                onChange={e =>
-                                                    setField('plainHTTP', e.target.checked)
-                                                }
-                                            />
-                                        }
-                                        label="使用 Plain HTTP"
-                                    />
-                                </Tooltip>
-                            </Stack>
                             <TextField
                                 label="移除源 Registry 前缀"
                                 value={form.stripText}
@@ -411,7 +405,10 @@ export default function RegistryDialog({
                             value={form.mirrorsText}
                             onChange={e => setField('mirrorsText', e.target.value)}
                             error={errors.mirrorsText !== undefined}
-                            helperText={errors.mirrorsText ?? '多个地址请用逗号分隔，按序尝试'}
+                            helperText={
+                                errors.mirrorsText ??
+                                '填写主机和可选端口、路径，不带协议。多个地址用逗号分隔，按序尝试，共用上方的认证与连接设置。'
+                            }
                             sx={{ '& input': { fontFamily: 'monospace' } }}
                         />
                     )}

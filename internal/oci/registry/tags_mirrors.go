@@ -26,7 +26,7 @@ func (c *Client) SearchTagsWithMirrors(ctx context.Context, repository string, i
 		sources = append(sources, primary)
 	}
 	for _, addr := range policy.Mirrors {
-		sources = append(sources, source{constructMirrorRepoName(repository, addr), anonymousMirrorInfo})
+		sources = append(sources, source{constructMirrorRepoName(repository, addr), &policy.MirrorInfo})
 	}
 	if policy.SkipPrimary {
 		sources = append(sources, primary)

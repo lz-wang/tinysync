@@ -110,7 +110,7 @@ describe('RegistryDialog mirror 行', () => {
         expect(await screen.findByText('至少填写一个加速地址')).toBeTruthy()
         expect(mocked.createRegistry).not.toHaveBeenCalled()
         fireEvent.change(screen.getByLabelText(/^加速地址/), {
-            target: { value: 'https://mirror.example.com, https://mirror2.example.com' },
+            target: { value: 'mirror.example.com, mirror2.example.com' },
         })
         fireEvent.click(screen.getByRole('button', { name: '保存' }))
         await waitFor(() => expect(mocked.createRegistry).toHaveBeenCalledTimes(1))
@@ -118,10 +118,59 @@ describe('RegistryDialog mirror 行', () => {
             name: 'docker 加速',
             kind: 'mirror',
             host: 'docker.io',
+            username: '',
             insecure_skip_verify: false,
             plain_http: false,
-            mirrors: ['https://mirror.example.com', 'https://mirror2.example.com'],
+            mirrors: ['mirror.example.com', 'mirror2.example.com'],
         })
+    })
+
+    it('提交加速源的认证与连接选项', async () => {
+        renderDialog({ createKind: 'mirror' })
+        fireEvent.change(screen.getByLabelText(/^名称/), { target: { value: 'docker 加速' } })
+        fireEvent.change(screen.getByLabelText(/^源 Registry 主机/), {
+            target: { value: 'docker.io' },
+        })
+        fireEvent.change(screen.getByLabelText(/^加速地址/), {
+            target: { value: 'mirror.lan:5000' },
+        })
+        fireEvent.change(screen.getByLabelText('用户名'), { target: { value: 'mirror-user' } })
+        fireEvent.change(screen.getByLabelText('密码'), { target: { value: 'mirror-password' } })
+        fireEvent.click(screen.getByLabelText('跳过 TLS 证书校验'))
+        fireEvent.click(screen.getByLabelText('使用 Plain HTTP'))
+        fireEvent.click(screen.getByRole('button', { name: '保存' }))
+        await waitFor(() =>
+            expect(mocked.createRegistry).toHaveBeenCalledWith({
+                name: 'docker 加速',
+                kind: 'mirror',
+                host: 'docker.io',
+                username: 'mirror-user',
+                password: 'mirror-password',
+                insecure_skip_verify: true,
+                plain_http: true,
+                mirrors: ['mirror.lan:5000'],
+            }),
+        )
+    })
+
+    it('编辑加速源时可以保留、替换和清除密码', async () => {
+        renderDialog({
+            registry: { ...existing, kind: 'mirror', host: 'docker.io', mirrors: ['mirror.lan'] },
+        })
+        const save = screen.getByRole('button', { name: '保存' })
+        fireEvent.click(save)
+        await waitFor(() => expect(mocked.updateRegistry).toHaveBeenCalledTimes(1))
+        expect(mocked.updateRegistry.mock.calls[0][1].password).toBeUndefined()
+
+        fireEvent.change(screen.getByLabelText('密码'), { target: { value: 'replacement' } })
+        fireEvent.click(save)
+        await waitFor(() => expect(mocked.updateRegistry).toHaveBeenCalledTimes(2))
+        expect(mocked.updateRegistry.mock.calls[1][1].password).toBe('replacement')
+
+        fireEvent.click(screen.getByLabelText('清除已保存的密码'))
+        fireEvent.click(save)
+        await waitFor(() => expect(mocked.updateRegistry).toHaveBeenCalledTimes(3))
+        expect(mocked.updateRegistry.mock.calls[2][1].password).toBe('')
     })
 })
 

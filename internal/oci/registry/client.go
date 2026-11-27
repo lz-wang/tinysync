@@ -70,7 +70,21 @@ func (c *Client) copyResultError(src, dst, errMsg string, srcMirror string) *ima
 	return c.copyResult(src, dst, false, errMsg, srcMirror)
 }
 
-// constructMirrorRepoName creates a new repository name with the mirror registry
+// ValidMirrorAddress checks that a mirror address resolves to its explicit host.
+func ValidMirrorAddress(address string) bool {
+	host, _, _ := strings.Cut(address, "/")
+	if host == "" || strings.HasSuffix(host, ":") || strings.Contains(address, "://") {
+		return false
+	}
+	reg, err := name.NewRegistry(host)
+	if err != nil {
+		return false
+	}
+	repo, err := name.NewRepository(address + "/mirror-check")
+	return err == nil && repo.RegistryStr() == reg.RegistryStr()
+}
+
+// constructMirrorRepoName creates a new repository name with the mirror registry.
 func constructMirrorRepoName(originalRepoName, mirrorRegistry string) string {
 	parts := strings.SplitN(originalRepoName, "/", 2)
 	var repoPath string

@@ -207,7 +207,7 @@ func TestSnapshotResolver(t *testing.T) {
 	res := newResolver([]Registry{
 		{ID: "1", Name: "zot", Kind: KindPrimary, Host: "zot.example.com", Username: "u", Password: "p"},
 		{ID: "2", Name: "cnb", Kind: KindPrimary, Host: "docker.cnb.cool/lzwang/mirrors"},
-		{ID: "3", Name: "hub", Kind: KindMirror, Host: "docker.io", Mirrors: []string{"docker.1ms.run"}},
+		{ID: "3", Name: "hub", Kind: KindMirror, Host: "docker.io", Mirrors: []string{"proxy", "docker.1ms.run", "example.com/hub"}, Username: "mirror-user", Password: "mirror-password", PlainHTTP: true, InsecureSkipVerify: true},
 	})
 
 	if got := res.RegistryByName("zot"); got == nil || got.Username != "u" {
@@ -227,21 +227,16 @@ func TestSnapshotResolver(t *testing.T) {
 		t.Fatalf("unconfigured host should fall back to anonymous zero config: %+v", got)
 	}
 
-	if got := res.MirrorsFor("docker.io"); len(got) != 1 || got[0] != "docker.1ms.run" {
-		t.Fatalf("MirrorsFor(docker.io) = %v", got)
+	hub := res.SourcePolicy("docker.io")
+	if !hub.SkipPrimary || len(hub.Mirrors) != 2 || hub.Mirrors[0] != "docker.1ms.run" || hub.Mirrors[1] != "example.com/hub" {
+		t.Fatalf("docker.io mirror order or host validation incorrect: %v", hub.Mirrors)
 	}
-	if got := res.MirrorsFor("ghcr.io"); got != nil {
-		t.Fatalf("MirrorsFor(ghcr.io) = %v, want nil", got)
+	if hub.MirrorInfo.Username != "mirror-user" || hub.MirrorInfo.Password != "mirror-password" ||
+		!hub.MirrorInfo.PlainHTTP || !hub.MirrorInfo.InsecureSkipVerify {
+		t.Fatal("docker.io mirror connection options not propagated")
 	}
-
-	if !res.SourcePolicy("docker.io").SkipPrimary {
-		t.Fatal("docker.io should skip primary (mirror first)")
-	}
-	if res.SourcePolicy("docker.io").Mirrors[0] != "docker.1ms.run" {
-		t.Fatal("SourcePolicy should carry mirrors")
-	}
-	if res.SourcePolicy("ghcr.io").SkipPrimary {
-		t.Fatal("non docker.io should hit primary first")
+	if other := res.SourcePolicy("ghcr.io"); other.SkipPrimary || len(other.Mirrors) != 0 || other.MirrorInfo.Password != "" {
+		t.Fatal("unrelated upstream must not inherit the Docker Hub mirror policy")
 	}
 }
 

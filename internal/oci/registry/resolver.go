@@ -1,5 +1,7 @@
 package registry
 
+import "tinysync/internal/oci/image"
+
 // 本文件承载引擎的窄配置边界（自 oci-sync 移植时的一次性手术产物）：
 // 引擎不再直穿 oci-sync 的全局 *config.Config，全部 Registry / mirror
 // 决策经 Resolver 进入；docker.io 特判（跳过 primary）同样随 resolver
@@ -42,13 +44,14 @@ type SourcePolicy struct {
 	// SkipPrimary 为 true 时先尝试 mirrors、全部失败后回退 primary
 	// （mirror 是加速器而不是硬依赖）。
 	SkipPrimary bool
-	// Mirrors 是按序尝试的匿名 mirror 地址列表。
+	// Mirrors 是按序尝试的 mirror 地址列表。
 	Mirrors []string
+	// MirrorInfo 仅用于这些加速地址，不继承上游 Registry 的连接选项。
+	MirrorInfo image.RegistryInfo
 }
 
 // Resolver 是引擎访问 Registry 配置的窄接口（tinysync registries 表
-// 驱动其实现）。引擎的镜像读取（docker.io 跳过 primary、mirror 优先、
-// 匿名 mirror）与任务执行器的目标查找全部经它完成；目标端永不走
+// 驱动其实现）。镜像读取策略与任务执行器的目标查找全部经它完成；目标端不走
 // mirror（getDestinationRef 只使用配置的 destination）。
 type Resolver interface {
 	// RegistryByName 按配置名查 primary Registry；不存在返回 nil。
@@ -57,8 +60,6 @@ type Resolver interface {
 	//（"ghcr.io" 不会匹配 "evilghcr.io"，凭据不落到错误 Registry）；
 	// 未配置的主机返回匿名零值配置（匿名访问、验证 TLS——零值即安全默认）。
 	RegistryByHost(host string) *RegistryConfig
-	// MirrorsFor 返回某上游主机配置的 mirror 加速器列表；未配置返回 nil。
-	MirrorsFor(upstreamHost string) []string
 	// SourcePolicy 返回某上游主机的源端访问决策（docker.io → 跳过
 	// primary、mirror 优先；其余 → primary 优先）。
 	SourcePolicy(upstreamHost string) SourcePolicy

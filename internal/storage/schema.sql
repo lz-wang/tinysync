@@ -124,7 +124,7 @@ CREATE TABLE managed_files (
 CREATE INDEX idx_managed_files_job_local ON managed_files(job_id, local_rel_path);
 
 -- ---------------------------------------------------------------------------
--- OCI Registry 配置与凭据（primary 目标仓库 + 匿名 mirror）
+-- OCI Registry 配置与凭据（primary 目标仓库 + mirror 加速源）
 -- ---------------------------------------------------------------------------
 
 CREATE TABLE registries (
@@ -147,7 +147,7 @@ CREATE TABLE registries (
 );
 
 -- mirror 行（kind='mirror'）的 host 是上游主机（如 docker.io），
--- mirrors_json 是该上游的匿名加速器列表（upstream → []mirror 映射，
+-- mirrors_json 是该上游的加速器列表（upstream → []mirror 映射，
 -- 扁平化行不丢失上游关联）。
 
 -- ---------------------------------------------------------------------------

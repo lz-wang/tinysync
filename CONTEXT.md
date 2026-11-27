@@ -53,7 +53,8 @@ _Avoid_: 协议（协议是 Source 的类型语义）
 
 **Registry 配置（Registry）**:
 镜像同步目标与凭据的配置身份：primary 为真实 Registry（主机、凭据、TLS 选项、
-strip 前缀与路径转换），mirror 是上游主机的匿名加速器列表、仅用于拉取加速。
+strip 前缀与路径转换），mirror 是上游主机的加速器列表，用于读取源镜像。
+同一 mirror 配置的加速地址共用可选凭据和连接选项。
 凭据以明文列存储于 registries 表，数据库与备份须按同等敏感级别保护。
 _Avoid_: 镜像源（mirror 不是同步目标）、仓库配置（与 Git 仓库无关）
 
