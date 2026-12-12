@@ -197,13 +197,15 @@ func TestOnceConsumedSurvivesRetentionEndToEnd(t *testing.T) {
 
 	// 填充超过 retention 上限的运行并裁剪：once run 被裁剪出历史。
 	for i := 0; i < job2.RetentionRunsPerJob+1; i++ {
+		at := onceRun.FinishedAt.Add(time.Duration(i+1) * time.Millisecond)
 		if err := runRepo.Insert(ctx, job2.RunRecord{
-			ID:        fmt.Sprintf("run_fill_%04d", i),
-			JobKind:   job2.KindFile,
-			JobID:     job.ID,
-			Trigger:   job2.TriggerManual,
-			State:     job2.RunSucceeded,
-			StartedAt: onceRun.StartedAt.Add(time.Duration(i+1) * time.Millisecond),
+			ID:         fmt.Sprintf("run_fill_%04d", i),
+			JobKind:    job2.KindFile,
+			JobID:      job.ID,
+			Trigger:    job2.TriggerManual,
+			State:      job2.RunSucceeded,
+			StartedAt:  at,
+			FinishedAt: &at,
 		}); err != nil {
 			t.Fatalf("insert filler run: %v", err)
 		}

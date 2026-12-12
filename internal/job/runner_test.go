@@ -436,6 +436,24 @@ func (e *runnerEnv) mustJob(t *testing.T, name string) Job {
 	return j
 }
 
+func (e *runnerEnv) scheduledJob(t *testing.T, name string, kind ScheduleType) Job {
+	t.Helper()
+	j := e.mustJob(t, name)
+	anchor := fixedNow.Add(-time.Minute)
+	switch kind {
+	case ScheduleInterval:
+		j.Schedule = Schedule{Type: kind, Value: "1m", AnchorAt: &anchor}
+	case ScheduleCron:
+		j.Schedule = Schedule{Type: kind, Value: "* * * * *"}
+	case ScheduleOnce:
+		j.Schedule = Schedule{Type: kind, Value: fixedNow.Format(time.RFC3339)}
+	}
+	if err := e.repo.Update(context.Background(), j); err != nil {
+		t.Fatal(err)
+	}
+	return j
+}
+
 // runCountGuard 统计 Job 的持久化 run 数（runnerEnv 的 history）。
 func (e *runnerEnv) runCountGuard(t *testing.T, jobID string) int {
 	t.Helper()
@@ -623,7 +641,7 @@ func TestRunnerMutationGuard(t *testing.T) {
 func TestRunnerSkippedRunPrunesRetention(t *testing.T) {
 	env := newRunnerEnv(t)
 	release := env.exec.blockRun()
-	job := env.mustJob(t, "prune")
+	job := env.scheduledJob(t, "prune", ScheduleInterval)
 	ctx := context.Background()
 
 	if _, err := env.runner.Start(ctx, job.ID); err != nil {
@@ -650,7 +668,7 @@ func TestRunnerSkippedRunPrunesRetention(t *testing.T) {
 func TestRunnerStartScheduledPersistenceError(t *testing.T) {
 	env := newRunnerEnv(t)
 	release := env.exec.blockRun()
-	job := env.mustJob(t, "persist-fail")
+	job := env.scheduledJob(t, "persist-fail", ScheduleInterval)
 	ctx := context.Background()
 
 	if _, err := env.runner.Start(ctx, job.ID); err != nil {
@@ -793,8 +811,8 @@ func TestRunnerScheduledSkipped(t *testing.T) {
 	env := newRunnerEnv(t)
 	release := env.exec.blockRun()
 	env.runner.MaxConcurrentJobs = 1
-	jobA := env.mustJob(t, "a")
-	jobB := env.mustJob(t, "b")
+	jobA := env.scheduledJob(t, "a", ScheduleInterval)
+	jobB := env.scheduledJob(t, "b", ScheduleCron)
 	ctx := context.Background()
 
 	if _, err := env.runner.Start(ctx, jobA.ID); err != nil {
@@ -841,7 +859,7 @@ func TestRunnerScheduledSkipped(t *testing.T) {
 func TestRunnerPersistsRun(t *testing.T) {
 	env := newRunnerEnv(t)
 	release := env.exec.blockRun()
-	job := env.mustJob(t, "persist")
+	job := env.scheduledJob(t, "persist", ScheduleOnce)
 	ctx := context.Background()
 
 	occ := fixedNow
@@ -1018,5 +1036,23 @@ func TestStartWithConfigOverride(t *testing.T) {
 	}
 	if got := env.runCountGuard(t, job.ID); got != 1 {
 		t.Errorf("run count after failed override = %d, want 1", got)
+	}
+}
+
+func TestRunnerRejectsStaleOccurrence(t *testing.T) {
+	env := newRunnerEnv(t)
+	j := env.scheduledJob(t, "changed", ScheduleInterval)
+	ctx := context.Background()
+	for _, s := range []Schedule{{Type: ScheduleManual}, {Type: ScheduleInterval, Value: "2m", AnchorAt: j.Schedule.AnchorAt}} {
+		j.Schedule = s
+		if err := env.repo.Update(ctx, j); err != nil {
+			t.Fatal(err)
+		}
+		if id, err := env.runner.StartScheduled(ctx, j.ID, TriggerInterval, fixedNow); err != nil || id != "" {
+			t.Fatalf("stale run: %q %v", id, err)
+		}
+	}
+	if env.runCountGuard(t, j.ID) != 0 {
+		t.Fatal("stale occurrence consumed")
 	}
 }

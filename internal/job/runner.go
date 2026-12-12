@@ -152,6 +152,15 @@ func (r *Runner) StartWith(ctx context.Context, jobID string, opts StartOptions)
 	return r.start(ctx, jobID, TriggerManual, nil, opts.ConfigOverride)
 }
 
+// matchesOccurrence 在重新读取配置后核对触发类型、相位和时刻，防止旧计划启动或消费新计划。
+func matchesOccurrence(j Job, trigger RunTrigger, at time.Time) bool {
+	if !j.Enabled || RunTrigger(j.Schedule.Type) != trigger || OnceConsumed(j) || at.IsZero() {
+		return false
+	}
+	next, ok := j.Schedule.NextRun(at.Add(-time.Nanosecond))
+	return ok && next.Equal(at)
+}
+
 // StartScheduled 以调度触发启动一轮运行。occurrence 到期但同任务运行中
 // 时不排队：记录 status=skipped 的 run（error 记原因）并消费该
 // occurrence，返回空 run ID 与 nil 错误。全局并发已满时不记 skipped：
@@ -189,6 +198,9 @@ func (r *Runner) start(ctx context.Context, jobID string, trigger RunTrigger, sc
 			if err != nil {
 				return "", fmt.Errorf("load job %s to record skipped run: %w", jobID, err)
 			}
+			if !matchesOccurrence(j, trigger, *scheduledFor) {
+				return "", nil
+			}
 			return "", r.recordSkipped(ctx, j, trigger, *scheduledFor, "previous run still active")
 		}
 		if occ == occupantMutation {
@@ -212,6 +224,9 @@ func (r *Runner) start(ctx context.Context, jobID string, trigger RunTrigger, sc
 	}
 	if !j.Enabled {
 		return "", fmt.Errorf("%w: %s", ErrJobDisabled, jobID)
+	}
+	if scheduledFor != nil && !matchesOccurrence(j, trigger, *scheduledFor) {
+		return "", nil
 	}
 	// 本次运行的配置快照改写（如 oci 的 src_images 子集触发）：在协调位
 	// 占用后的读取路径内应用，快照语义与普通运行一致——不落库。

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"sync"
 	"testing"
-	"time"
 )
 
 // captureHook 记录收到的完成事件，供断言「恰好一次」与负载内容。
@@ -120,7 +119,7 @@ func TestRunnerSkippedRunDoesNotPublishCompletion(t *testing.T) {
 	release := env.exec.blockRun()
 	hook := &captureHook{}
 	env.runner.CompletionHook = hook
-	j := env.mustJob(t, "photos")
+	j := env.scheduledJob(t, "photos", ScheduleCron)
 
 	first, err := env.runner.Start(context.Background(), j.ID)
 	if err != nil {
@@ -128,7 +127,7 @@ func TestRunnerSkippedRunDoesNotPublishCompletion(t *testing.T) {
 	}
 	// 等第一轮真正进入执行器后再触发调度，确保记 skipped。
 	env.exec.waitEntered(t)
-	occurrence := time.Now().UTC()
+	occurrence := fixedNow
 	if _, err := env.runner.StartScheduled(context.Background(), j.ID, TriggerCron, occurrence); err != nil {
 		t.Fatalf("StartScheduled: %v", err)
 	}

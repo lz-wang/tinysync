@@ -415,7 +415,7 @@ func TestRunFailStaleRunning(t *testing.T) {
 	}
 }
 
-// PruneRetention：每任务保留最近 N 条（含 running），更早的连同 items
+// PruneRetention：每任务保留最近 N 条（不含 running），更早的连同 items
 // 级联删除；不同任务互不影响。
 func TestRunPruneRetention(t *testing.T) {
 	repo, jobs := seedRunRepo(t)
@@ -423,6 +423,8 @@ func TestRunPruneRetention(t *testing.T) {
 
 	for i := 0; i < 3; i++ {
 		run := runningRun("run_a"+string(rune('0'+i)), jobs[0], job.TriggerManual, nil, time.Duration(i)*time.Minute)
+		run.State = job.RunSucceeded
+		run.FinishedAt = &run.StartedAt
 		if err := repo.Insert(ctx, run); err != nil {
 			t.Fatalf("Insert %s: %v", run.ID, err)
 		}
@@ -435,6 +437,8 @@ func TestRunPruneRetention(t *testing.T) {
 	}
 	for i := 0; i < 3; i++ {
 		run := runningRun("run_b"+string(rune('0'+i)), jobs[1], job.TriggerManual, nil, time.Duration(i)*time.Minute)
+		run.State = job.RunSucceeded
+		run.FinishedAt = &run.StartedAt
 		if err := repo.Insert(ctx, run); err != nil {
 			t.Fatalf("Insert %s: %v", run.ID, err)
 		}
@@ -535,5 +539,29 @@ func TestPersistScheduledRunConsumesOnceAtomically(t *testing.T) {
 	}
 	if _, err := runRepo.Get(ctx, "run_missing"); err == nil {
 		t.Error("run row of missing job survived, want rollback")
+	}
+}
+
+func TestRetentionExcludesActiveRun(t *testing.T) {
+	repo, jobs := seedRunRepo(t)
+	ctx := context.Background()
+	active := runningRun("active", jobs[0], job.TriggerManual, nil, 0)
+	if err := repo.Insert(ctx, active); err != nil {
+		t.Fatal(err)
+	}
+	at := baseTime.Add(time.Minute)
+	skip := runningRun("skip", jobs[0], job.TriggerInterval, &at, time.Minute)
+	skip.State = job.RunSkipped
+	skip.FinishedAt = &at
+	if err := repo.Insert(ctx, skip); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.PruneRetention(ctx, 1); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"active", "skip"} {
+		if _, err := repo.Get(ctx, id); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

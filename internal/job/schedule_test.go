@@ -180,3 +180,13 @@ func TestScheduleDueOccurrence(t *testing.T) {
 		t.Error("broken schedule due = true, want false")
 	}
 }
+
+func TestImpossibleCronNeverDue(t *testing.T) {
+	s := Schedule{Type: ScheduleCron, Value: "0 0 31 2 *"}
+	if !errors.Is(s.Validate(), ErrInvalid) {
+		t.Fatal("accepted impossible date")
+	}
+	if _, due := s.DueOccurrence(fixedNow, fixedNow.Add(time.Second)); due {
+		t.Fatal("zero occurrence was due")
+	}
+}

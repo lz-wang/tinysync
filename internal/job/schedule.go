@@ -81,8 +81,12 @@ func (s Schedule) Validate() error {
 			return err
 		}
 	case ScheduleCron:
-		if _, err := s.CronSchedule(); err != nil {
+		sched, err := s.CronSchedule()
+		if err != nil {
 			return err
+		}
+		if sched.Next(time.Now().UTC()).IsZero() {
+			return fmt.Errorf("%w: cron expression has no next occurrence", ErrInvalid)
 		}
 	case "":
 		return fmt.Errorf("%w: schedule type is required", ErrInvalid)
@@ -218,7 +222,8 @@ func (s Schedule) NextRun(now time.Time) (time.Time, bool) {
 		if err != nil {
 			return time.Time{}, false
 		}
-		return sched.Next(now), true
+		next := sched.Next(now)
+		return next, !next.IsZero()
 	default:
 		return time.Time{}, false
 	}

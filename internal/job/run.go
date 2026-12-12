@@ -136,7 +136,7 @@ type RunItem struct {
 	Detail json.RawMessage
 }
 
-// RetentionRunsPerJob 是每 Job 保留的最近 run 数（超出由 PruneRetention
+// RetentionRunsPerJob 是每 Job 保留的最近已结束 run 数（超出由 PruneRetention
 // 连同 items 级联清理），避免长期运行的 SQLite 无限膨胀。
 const RetentionRunsPerJob = 500
 
@@ -188,7 +188,7 @@ type RunRepository interface {
 	// FailStaleRunning 把遗留的 running 记录收敛为 failed（进程异常退出
 	// 恢复），返回收敛行数。
 	FailStaleRunning(ctx context.Context, finishedAt time.Time, reason string) (int64, error)
-	// PruneRetention 每 Job 只保留最近 keepPerJob 条 run，更早的连同
+	// PruneRetention 每 Job 只保留最近 keepPerJob 条已结束的 run，更早的连同
 	// items 级联删除。
 	PruneRetention(ctx context.Context, keepPerJob int) error
 }

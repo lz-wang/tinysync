@@ -391,7 +391,7 @@ func (r *RunRepository) FailStaleRunning(ctx context.Context, finishedAt time.Ti
 }
 
 // PruneRetention 实现 job.RunRepository：每 Job 保留最近 keepPerJob
-// 条 run（started_at 倒序），其余连同 items 级联删除。
+// 条已结束的 run（按结束时间倒序），其余连同 items 级联删除。
 func (r *RunRepository) PruneRetention(ctx context.Context, keepPerJob int) error {
 	if keepPerJob <= 0 {
 		return fmt.Errorf("prune retention: keepPerJob must be positive, got %d", keepPerJob)
@@ -399,9 +399,9 @@ func (r *RunRepository) PruneRetention(ctx context.Context, keepPerJob int) erro
 	_, err := r.db.ExecContext(ctx, `DELETE FROM job_runs WHERE id IN (
 		SELECT id FROM (
 			SELECT id, ROW_NUMBER() OVER (
-				PARTITION BY job_id ORDER BY started_at DESC, rowid DESC
+				PARTITION BY job_id ORDER BY finished_at DESC, rowid DESC
 			) AS rn
-			FROM job_runs
+			FROM job_runs WHERE state != 'running'
 		) WHERE rn > ?
 	)`, keepPerJob)
 	if err != nil {
