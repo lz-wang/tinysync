@@ -1,3 +1,9 @@
+import CheckCircleOutlineRoundedIcon from '@mui/icons-material/CheckCircleOutlineRounded'
+import DnsOutlinedIcon from '@mui/icons-material/DnsOutlined'
+import ErrorOutlineRoundedIcon from '@mui/icons-material/ErrorOutlineRounded'
+import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded'
+import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined'
+import SyncRoundedIcon from '@mui/icons-material/SyncRounded'
 import {
     Box,
     Card,
@@ -106,85 +112,118 @@ export default function OverviewPage() {
                         </Typography>
                     )}
                     <Card variant="outlined">
-                        <CardContent>
-                            <Stack spacing={2}>
-                                <Row label="服务状态">
-                                    {data.healthy === null ? (
-                                        <Chip label="无法连接" color="error" size="small" />
-                                    ) : (
-                                        <Chip
-                                            label={data.healthy ? '运行中' : '异常'}
-                                            color={data.healthy ? 'success' : 'warning'}
-                                            size="small"
-                                        />
-                                    )}
-                                </Row>
-                                <Row label="版本">
-                                    <Typography variant="body2" sx={{ fontFamily: 'monospace' }}>
-                                        {data.version ?? '-'}
-                                    </Typography>
-                                </Row>
-                            </Stack>
-                        </CardContent>
-                    </Card>
-                    <Card variant="outlined">
-                        <CardContent>
-                            <Stack
-                                direction={{ xs: 'column', sm: 'row' }}
-                                divider={<Divider orientation="vertical" flexItem />}
-                                spacing={2}
-                                sx={{ flexWrap: 'wrap' }}
+                        <Stack
+                            direction="row"
+                            sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1.5, p: 2.5 }}
+                        >
+                            <DnsOutlinedIcon color="primary" />
+                            <Typography variant="subtitle2">服务状态</Typography>
+                            <Chip
+                                size="small"
+                                color={
+                                    data.healthy === null
+                                        ? 'error'
+                                        : data.healthy
+                                          ? 'success'
+                                          : 'warning'
+                                }
+                                label={
+                                    data.healthy === null
+                                        ? '无法连接'
+                                        : data.healthy
+                                          ? '运行中'
+                                          : '异常'
+                                }
+                            />
+                            <Typography
+                                variant="body2"
+                                color="text.secondary"
+                                sx={{ ml: 'auto', overflowWrap: 'anywhere' }}
                             >
-                                <Stat label="任务总数" value={String(data.jobs.length)} />
-                                <Stat
-                                    label="已启用"
-                                    value={String(data.jobs.filter(job => job.enabled).length)}
-                                />
-                                <Stat
-                                    label="运行中"
-                                    value={String(data.running.length)}
-                                    highlight={data.running.length > 0 ? 'info' : undefined}
-                                />
-                                <Box sx={{ flex: 1, minWidth: 160 }}>
-                                    <Typography variant="h5" sx={{ fontWeight: 700 }}>
-                                        {data.lastFailed === null ? (
-                                            <Typography
-                                                component="span"
-                                                variant="h5"
-                                                color="text.secondary"
-                                            >
-                                                无
-                                            </Typography>
-                                        ) : (
-                                            <Box
-                                                component={RouterLink}
-                                                to={`/history/${data.lastFailed.id}`}
-                                                sx={{
-                                                    color: 'error.main',
-                                                    textDecoration: 'none',
-                                                    '&:hover': { textDecoration: 'underline' },
-                                                }}
-                                            >
-                                                {data.lastFailed.job_name}
-                                            </Box>
-                                        )}
-                                    </Typography>
-                                    <Typography variant="caption" color="text.secondary">
-                                        最近失败
-                                        {data.lastFailed !== null &&
-                                            ` · ${formatDateTime(data.lastFailed.started_at)}`}
-                                    </Typography>
-                                </Box>
-                            </Stack>
-                        </CardContent>
+                                版本 <Box component="code">{data.version ?? '-'}</Box>
+                            </Typography>
+                        </Stack>
                     </Card>
+                    <Box
+                        sx={{
+                            display: 'grid',
+                            gridTemplateColumns: {
+                                xs: 'repeat(2, minmax(0, 1fr))',
+                                md: 'repeat(4, minmax(0, 1fr))',
+                            },
+                            gap: { xs: 1.5, md: 2 },
+                        }}
+                    >
+                        <Stat icon={<LayersOutlinedIcon />} label="任务总数" color="primary.main">
+                            {data.jobs.length}
+                        </Stat>
+                        <Stat
+                            icon={<CheckCircleOutlineRoundedIcon />}
+                            label="已启用"
+                            color="success.main"
+                        >
+                            {data.jobs.filter(job => job.enabled).length}
+                        </Stat>
+                        <Stat icon={<SyncRoundedIcon />} label="运行中" color="info.main">
+                            {data.running.length}
+                        </Stat>
+                        <Stat
+                            icon={<ErrorOutlineRoundedIcon />}
+                            label="最近失败"
+                            color={data.lastFailed ? 'error.main' : 'text.secondary'}
+                        >
+                            {data.lastFailed ? (
+                                <>
+                                    <Box
+                                        component={RouterLink}
+                                        to={`/history/${data.lastFailed.id}`}
+                                        sx={{
+                                            display: 'block',
+                                            color: 'error.main',
+                                            typography: 'subtitle1',
+                                            fontWeight: 600,
+                                            textDecoration: 'none',
+                                            '&:hover': { textDecoration: 'underline' },
+                                        }}
+                                    >
+                                        {data.lastFailed.job_name}
+                                    </Box>
+                                    <Typography
+                                        component="span"
+                                        variant="caption"
+                                        color="text.secondary"
+                                        sx={{ display: 'block' }}
+                                    >
+                                        {formatDateTime(data.lastFailed.started_at)}
+                                    </Typography>
+                                </>
+                            ) : (
+                                '无'
+                            )}
+                        </Stat>
+                    </Box>
                     <Card variant="outlined">
-                        <CardContent>
+                        <CardContent sx={{ p: 2.5 }}>
                             <Stack spacing={1.5}>
-                                <Typography variant="subtitle2">近期执行</Typography>
+                                <Typography
+                                    variant="subtitle1"
+                                    sx={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: 1,
+                                        fontWeight: 600,
+                                    }}
+                                >
+                                    <HistoryRoundedIcon color="primary" />
+                                    近期执行
+                                </Typography>
                                 <Divider />
                                 {data.recent.length === 0 ? (
-                                    <Typography variant="body2" color="text.secondary">
+                                    <Typography
+                                        variant="body2"
+                                        color="text.secondary"
+                                        sx={{ py: 4, textAlign: 'center' }}
+                                    >
                                         暂无执行记录。手动运行任务或等待计划触发。
                                     </Typography>
                                 ) : (
@@ -193,7 +232,13 @@ export default function OverviewPage() {
                                             key={run.id}
                                             direction="row"
                                             spacing={1.5}
-                                            sx={{ alignItems: 'center', minWidth: 0 }}
+                                            sx={{
+                                                alignItems: 'center',
+                                                minWidth: 0,
+                                                flexWrap: 'wrap',
+                                                rowGap: 0.5,
+                                            }}
+                                            useFlexGap
                                         >
                                             <RunRecordChip run={run} />
                                             <Typography
@@ -229,35 +274,48 @@ export default function OverviewPage() {
     )
 }
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
+function Stat({
+    label,
+    icon,
+    color,
+    children,
+}: {
+    label: string
+    icon: React.ReactNode
+    color: string
+    children: React.ReactNode
+}) {
     return (
-        <Box
-            sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}
-        >
-            <Typography variant="body2" color="text.secondary">
-                {label}
-            </Typography>
-            {children}
-        </Box>
-    )
-}
-
-// Stat 是单个统计块。
-function Stat({ label, value, highlight }: { label: string; value: string; highlight?: 'info' }) {
-    return (
-        <Box sx={{ flex: 1, minWidth: 120 }}>
+        <Card variant="outlined" sx={{ p: { xs: 2, sm: 2.5 } }}>
+            <Stack direction="row" sx={{ alignItems: 'center', gap: 1, mb: 1.5 }}>
+                <Box
+                    sx={{
+                        display: 'grid',
+                        placeItems: 'center',
+                        color,
+                        bgcolor: theme => theme.alpha(theme.palette.text.primary, 0.05),
+                        width: 36,
+                        height: 36,
+                        borderRadius: '50%',
+                    }}
+                >
+                    {icon}
+                </Box>
+                <Typography variant="body2" color="text.secondary">
+                    {label}
+                </Typography>
+            </Stack>
             <Typography
-                variant="h5"
+                component="div"
+                variant="h4"
                 sx={{
-                    fontWeight: 700,
-                    color: highlight === 'info' ? 'info.main' : 'text.primary',
+                    fontWeight: 600,
+                    overflowWrap: 'anywhere',
+                    fontVariantNumeric: 'tabular-nums',
                 }}
             >
-                {value}
+                {children}
             </Typography>
-            <Typography variant="caption" color="text.secondary">
-                {label}
-            </Typography>
-        </Box>
+        </Card>
     )
 }

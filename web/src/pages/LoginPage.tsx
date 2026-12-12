@@ -1,3 +1,4 @@
+import SyncRoundedIcon from '@mui/icons-material/SyncRounded'
 import { Alert, Box, Button, Card, CardContent, TextField, Typography } from '@mui/material'
 import { type FormEvent, useState } from 'react'
 import { Navigate } from 'react-router-dom'
@@ -52,9 +53,23 @@ export default function LoginPage() {
                 px: 2,
             }}
         >
-            <Card variant="outlined" sx={{ width: '100%', maxWidth: 360 }}>
-                <CardContent>
-                    <Typography variant="h5" component="h1" gutterBottom>
+            <Card variant="outlined" sx={{ width: '100%', maxWidth: 416 }}>
+                <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
+                    <Box
+                        sx={{
+                            display: 'grid',
+                            placeItems: 'center',
+                            width: 52,
+                            height: 52,
+                            borderRadius: '50%',
+                            bgcolor: 'primary.main',
+                            color: 'primary.contrastText',
+                            mb: 2,
+                        }}
+                    >
+                        <SyncRoundedIcon fontSize="large" />
+                    </Box>
+                    <Typography variant="h5" component="h1" sx={{ fontWeight: 700 }} gutterBottom>
                         TinySync
                     </Typography>
                     <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
@@ -90,6 +105,7 @@ export default function LoginPage() {
                         <Button
                             fullWidth
                             variant="contained"
+                            size="large"
                             type="submit"
                             disabled={password === '' || submitting}
                         >

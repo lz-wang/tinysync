@@ -373,7 +373,15 @@ function SourceTable({
                 }}
             >
                 <TableContainer
-                    sx={{ flexGrow: 1, minHeight: 0, overflow: 'auto', maxHeight: '62dvh' }}
+                    sx={{
+                        flexGrow: 1,
+                        minHeight: 0,
+                        overflow: 'auto',
+                        containerType: 'inline-size',
+                        borderTopLeftRadius: 'inherit',
+                        borderTopRightRadius: 'inherit',
+                        maxHeight: '62dvh',
+                    }}
                 >
                     <Table size="small" sx={{ minWidth: 760 }}>
                         <TableHead>
@@ -519,8 +527,16 @@ function SourceTable({
                             ))}
                             {paginated.length === 0 && (
                                 <TableRow>
-                                    <TableCell colSpan={6}>
-                                        <Box sx={{ py: 6, textAlign: 'center' }}>
+                                    <TableCell colSpan={6} sx={{ px: 0 }}>
+                                        <Box
+                                            sx={{
+                                                position: 'sticky',
+                                                left: 0,
+                                                width: '100cqi',
+                                                py: 6,
+                                                textAlign: 'center',
+                                            }}
+                                        >
                                             <Typography color="text.secondary">
                                                 暂无匹配的同步源
                                             </Typography>

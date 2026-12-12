@@ -494,7 +494,16 @@ function JobTable({
                     flexDirection: 'column',
                 }}
             >
-                <TableContainer sx={{ flexGrow: 1, minHeight: 0, overflow: 'auto' }}>
+                <TableContainer
+                    sx={{
+                        flexGrow: 1,
+                        minHeight: 0,
+                        overflow: 'auto',
+                        containerType: 'inline-size',
+                        borderTopLeftRadius: 'inherit',
+                        borderTopRightRadius: 'inherit',
+                    }}
+                >
                     <Table size="small" sx={{ minWidth: 920 }}>
                         <TableHead>
                             <TableRow>
@@ -686,8 +695,16 @@ function JobTable({
                             })}
                             {paginated.length === 0 && (
                                 <TableRow>
-                                    <TableCell colSpan={9}>
-                                        <Box sx={{ py: 6, textAlign: 'center' }}>
+                                    <TableCell colSpan={9} sx={{ px: 0 }}>
+                                        <Box
+                                            sx={{
+                                                position: 'sticky',
+                                                left: 0,
+                                                width: '100cqi',
+                                                py: 6,
+                                                textAlign: 'center',
+                                            }}
+                                        >
                                             <Typography color="text.secondary">
                                                 暂无匹配的同步任务
                                             </Typography>

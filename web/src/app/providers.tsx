@@ -41,21 +41,46 @@ export function Providers({ children }: { children: ReactNode }) {
     const theme = useMemo(
         () =>
             createTheme({
+                motion: { reducedMotion: 'system' },
                 palette: {
+                    divider: mode === 'dark' ? '#334153' : '#dce3ee',
+                    text:
+                        mode === 'dark'
+                            ? { primary: '#e6edf8', secondary: '#b1bfd2' }
+                            : { primary: '#19273d', secondary: '#52637a' },
                     mode,
-                    primary: { main: mode === 'dark' ? '#8ab4f8' : '#2563eb' },
+                    primary: { main: mode === 'dark' ? '#a6c8ff' : '#215dc1' },
                     background:
                         mode === 'dark'
-                            ? { default: '#111827', paper: '#182231' }
-                            : { default: '#f6f8fc', paper: '#ffffff' },
+                            ? { default: '#10151e', paper: '#1a2230' }
+                            : { default: '#f3f6fc', paper: '#ffffff' },
                 },
                 shape: { borderRadius: 10 },
                 typography: {
+                    button: { textTransform: 'none', fontWeight: 600 },
+                    subtitle2: { fontWeight: 600 },
                     fontFamily:
                         'ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
                 },
                 components: {
-                    MuiButton: { defaultProps: { disableElevation: true } },
+                    MuiButton: {
+                        defaultProps: { disableElevation: true },
+                        styleOverrides: {
+                            root: { borderRadius: 24 },
+                            sizeMedium: { minHeight: 40 },
+                        },
+                    },
+                    MuiCard: { styleOverrides: { root: { borderRadius: 20 } } },
+                    MuiDialog: { styleOverrides: { paper: { borderRadius: 24 } } },
+                    MuiMenu: { styleOverrides: { paper: { borderRadius: 16 } } },
+                    MuiTableCell: {
+                        styleOverrides: {
+                            head: {
+                                backgroundColor: mode === 'dark' ? '#232f40' : '#eaf0fa',
+                                fontWeight: 600,
+                            },
+                        },
+                    },
                     // MUI Snackbar 出厂默认在左下角；产品约定 toast 默认右下角，
                     // 在这里单点声明，个别场景可在调用点覆盖。
                     MuiSnackbar: {
