@@ -328,6 +328,7 @@ func TestIntegrationUnknownDestinationFails(t *testing.T) {
 	// 临时目标：Validate 通过后删除，模拟运行期配置失配。
 	if _, err := env.svc.Create(context.Background(), oci.CreateInput{
 		Name: "temp", Kind: oci.KindPrimary, Host: env.host, PlainHTTP: true,
+		StripRegistries: []string{env.host},
 	}); err != nil {
 		t.Fatalf("create temp registry: %v", err)
 	}
@@ -375,4 +376,26 @@ func mustTag(t *testing.T, ref string) name.Tag {
 		t.Fatalf("NewTag(%s): %v", ref, err)
 	}
 	return tag
+}
+
+func TestFilteredSingleImageDigestSkip(t *testing.T) {
+	env := newIntegrationEnv(t)
+	src := env.host + "/upstream/app:v1"
+	img, err := mutate.ConfigFile(empty.Image, &v1.ConfigFile{OS: "linux", Architecture: "amd64", RootFS: v1.RootFS{Type: "layers"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := remote.Write(mustTag(t, src), img); err != nil {
+		t.Fatal(err)
+	}
+	cfg := json.RawMessage(`{"src_images":["` + src + `"],"dst_servers":["local"],"platforms":[{"os":"linux","architecture":"amd64"}]}`)
+	for _, want := range []job.RunItemStatus{job.ItemSucceeded, job.ItemSkipped} {
+		_, err, _, items := env.runOnce(t, string(want), cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(items.items) != 1 || items.items[0].Status != want {
+			t.Fatalf("want %s, got %+v", want, items)
+		}
+	}
 }

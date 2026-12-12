@@ -144,3 +144,15 @@ var (
 	_ task.ProgressSink = ociProgress{}
 	_ registry.Resolver = (*snapshotResolver)(nil)
 )
+
+func TestRejectTransformedDestinationCollision(t *testing.T) {
+	res := newResolver([]Registry{{Name: "dst", Kind: KindPrimary, Host: "dst.example", StripRegistries: []string{"a.example", "b.example"}}})
+	e := NewOCIExecutor(&fakeProvider{res: res}, nil)
+	cfg := json.RawMessage(`{"src_images":["a.example/team/app:v1","b.example/team/app:v1"],"dst_servers":["dst"]}`)
+	if _, err := e.Validate(context.Background(), "", cfg); !errors.Is(err, job.ErrInvalid) {
+		t.Fatalf("validate: %v", err)
+	}
+	if _, err := e.Run(context.Background(), job.RunRequest{Job: job.Job{Config: cfg}}); err == nil {
+		t.Fatal("runtime accepted collision")
+	}
+}

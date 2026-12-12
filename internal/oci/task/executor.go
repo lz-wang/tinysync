@@ -114,6 +114,28 @@ type copyPlan struct {
 	planErr   string // 计划失败原因；非空时直接产出失败结果
 }
 
+// ValidateTargets 使用实际复制计划检查路径变换后的目标，保存和运行前各检查一次。
+func (e *TaskExecutor) ValidateTargets(res registry.Resolver, images, destinations []string) error {
+	seen := make(map[string]string)
+	for _, ref := range images {
+		for _, dst := range destinations {
+			plan := e.planCopy(res, ref, dst)
+			if plan.planErr != "" {
+				continue
+			} // 未配置目标由执行阶段记录逐项错误。
+			tag, err := name.NewTag(plan.target)
+			if err != nil {
+				return fmt.Errorf("invalid destination %q: %w", plan.target, err)
+			}
+			if other, ok := seen[tag.Name()]; ok {
+				return fmt.Errorf("source images %q and %q map to the same destination %q", other, ref, tag.Name())
+			}
+			seen[tag.Name()] = ref
+		}
+	}
+	return nil
+}
+
 // ExecuteTask executes a single task
 func (e *TaskExecutor) ExecuteTask(ctx context.Context, res registry.Resolver, task TaskConfig, prog ProgressSink) (*TaskResult, error) {
 	if prog == nil {
@@ -134,6 +156,10 @@ func (e *TaskExecutor) ExecuteTask(ctx context.Context, res registry.Resolver, t
 		return result, fmt.Errorf("failed to parse source images: %w", err)
 	}
 
+	if err := e.ValidateTargets(res, images, task.DstServers); err != nil {
+		result.EndTime = time.Now()
+		return result, err
+	}
 	// Calculate total operations (images * destinations)
 	result.TotalImages = len(images) * len(task.DstServers)
 	prog.SetWorkTotal(result.TotalImages)

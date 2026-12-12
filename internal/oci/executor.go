@@ -96,6 +96,9 @@ func (e *OCIExecutor) Validate(ctx context.Context, jobID string, cfg json.RawMe
 		}
 	}
 
+	if err := e.tasks.ValidateTargets(res, expanded, taskCfg.DstServers); err != nil {
+		return nil, fmt.Errorf("%w: %w", job.ErrInvalid, err)
+	}
 	normalized := task.TaskConfig{
 		SrcImages:  expanded,
 		DstServers: taskCfg.DstServers,

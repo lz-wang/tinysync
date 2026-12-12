@@ -191,6 +191,10 @@ func TestServiceDeleteReferencedByJob(t *testing.T) {
 		Config: json.RawMessage(`{"src_images":["nginx:1.27"],"dst_servers":["zot"]}`),
 	}})
 
+	renamed := "other"
+	if _, err := svc.Update(context.Background(), "reg_1", UpdateInput{Name: &renamed}); !errors.Is(err, ErrRegistryInUse) {
+		t.Fatalf("rename: %v", err)
+	}
 	if err := svc.Delete(context.Background(), "reg_1"); !errors.Is(err, ErrRegistryInUse) {
 		t.Fatalf("delete referenced registry: err = %v, want ErrRegistryInUse", err)
 	}
@@ -245,7 +249,10 @@ func TestServiceOverrideSrcImages(t *testing.T) {
 	svc := newTestService(nil, nil)
 	base := json.RawMessage(`{"src_images":["nginx:1.24,1.25","alpine"],"dst_servers":["zot"],"platforms":[{"os":"linux","architecture":"arm64"}]}`)
 
-	overridden, err := svc.OverrideSrcImages(context.Background(), base, []string{"nginx:1.25", "redis"})
+	if _, err := svc.OverrideSrcImages(context.Background(), base, []string{"nginx:1.25", "redis"}); !errors.Is(err, job.ErrInvalid) {
+		t.Fatalf("outside subset: %v", err)
+	}
+	overridden, err := svc.OverrideSrcImages(context.Background(), base, []string{"nginx:1.25", "docker.io/library/alpine:latest"})
 	if err != nil {
 		t.Fatalf("OverrideSrcImages: %v", err)
 	}
@@ -260,7 +267,7 @@ func TestServiceOverrideSrcImages(t *testing.T) {
 	if err := json.Unmarshal(overridden, &cfg); err != nil {
 		t.Fatalf("unmarshal overridden: %v", err)
 	}
-	if len(cfg.SrcImages) != 2 || cfg.SrcImages[0] != "library/nginx:1.25" || cfg.SrcImages[1] != "library/redis:latest" {
+	if len(cfg.SrcImages) != 2 || cfg.SrcImages[0] != "library/nginx:1.25" || cfg.SrcImages[1] != "library/alpine:latest" {
 		t.Fatalf("overridden src_images = %v", cfg.SrcImages)
 	}
 	if len(cfg.DstServers) != 1 || cfg.DstServers[0] != "zot" {

@@ -496,72 +496,35 @@ func (c *Client) copySingleImageWithPlatformCheck(ctx context.Context, src *imag
 
 	config, err := img.ConfigFile()
 	if err != nil {
-		c.logger.Warnf("could not get image config, proceeding with copy anyway: %v", err)
-	} else {
-		// Check if the image platform matches any configured platform
-		imgPlatform := v1.Platform{
-			OS:           config.OS,
-			Architecture: config.Architecture,
-			Variant:      config.Variant,
-		}
-
-		matched := matchesAnyPlatform(imgPlatform, platforms)
-		if matched == nil {
-			c.logger.Infof("single-arch image does not match any configured platform, skipping: os=%s arch=%s",
-				config.OS, config.Architecture)
-
-			return &image.CopyResult{
-				SrcRef:       src.RepoName + ":" + src.Tag,
-				DstRef:       dst.RepoName + ":" + dst.Tag,
-				Success:      true,
-				PlatformSkip: true,
-				Message:      "Image platform does not match configured platforms",
-				UsedMirror:   srcMirrorUsed,
-			}, nil
-		}
+		return c.copyResultError(src.RepoName+":"+src.Tag, dst.RepoName+":"+dst.Tag, fmt.Sprintf("failed to read image platform: %v", err), srcMirrorUsed), nil
+	}
+	// Check if the image platform matches any configured platform
+	imgPlatform := v1.Platform{
+		OS:           config.OS,
+		Architecture: config.Architecture,
+		Variant:      config.Variant,
 	}
 
-	// Copy the image
-	dstRef, err := c.getDestinationRef(dst)
-	if err != nil {
-		return c.copyResultError(
-			src.RepoName+":"+src.Tag,
-			dst.RepoName+":"+dst.Tag,
-			fmt.Sprintf("failed to access destination registry: %v", err),
-			srcMirrorUsed,
-		), nil
+	matched := matchesAnyPlatform(imgPlatform, platforms)
+	if matched == nil {
+		c.logger.Infof("single-arch image does not match any configured platform, skipping: os=%s arch=%s",
+			config.OS, config.Architecture)
+
+		return &image.CopyResult{
+			SrcRef:       src.RepoName + ":" + src.Tag,
+			DstRef:       dst.RepoName + ":" + dst.Tag,
+			Success:      true,
+			PlatformSkip: true,
+			Message:      "Image platform does not match configured platforms",
+			UsedMirror:   srcMirrorUsed,
+		}, nil
 	}
 
-	dstMeter := newTrafficMeter()
-	dstOpts := c.createRemoteOptionsWithMeter(ctx, dst.Registry, dstMeter)
-	finalize := func(result *image.CopyResult) *image.CopyResult {
-		if result != nil {
-			result.TransferredBytes = dstMeter.bytesTransferred()
-		}
-		return result
+	result, err := c.copyFullImage(ctx, src, dst, srcDesc, srcMirrorUsed)
+	if result != nil && result.Success {
+		result.Platforms = platformStrs(platforms)
 	}
-	if err := c.writeImageWithRetry(dstRef, img, dstOpts); err != nil {
-		return finalize(&image.CopyResult{
-			SrcRef:     src.RepoName + ":" + src.Tag,
-			DstRef:     dst.RepoName + ":" + dst.Tag,
-			Success:    false,
-			Message:    fmt.Sprintf("failed to write image: %v", err),
-			UsedMirror: srcMirrorUsed,
-		}), nil
-	}
-
-	digest, _ := img.Digest()
-	c.logger.Infof("successfully copied single-arch image: digest=%s", digest.String())
-
-	return finalize(&image.CopyResult{
-		SrcRef:     src.RepoName + ":" + src.Tag,
-		DstRef:     dst.RepoName + ":" + dst.Tag,
-		Digest:     digest.String(),
-		Success:    true,
-		Message:    "Image copied successfully",
-		UsedMirror: srcMirrorUsed,
-		Platforms:  platformStrs(platforms),
-	}), nil
+	return result, err
 }
 
 func (c *Client) writeImageWithRetry(dstRef name.Reference, img v1.Image, dstOpts []remote.Option) error {

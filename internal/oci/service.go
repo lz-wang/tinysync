@@ -139,6 +139,11 @@ func (s *Service) Update(ctx context.Context, id string, input UpdateInput) (Reg
 	updated := current
 	if input.Name != nil {
 		updated.Name = strings.TrimSpace(*input.Name)
+		if updated.Name != current.Name {
+			if err := s.checkUnused(ctx, current); err != nil {
+				return Registry{}, err
+			}
+		}
 	}
 	if input.Host != nil {
 		updated.Host = strings.TrimSpace(*input.Host)
@@ -246,6 +251,13 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
+	if err := s.checkUnused(ctx, current); err != nil {
+		return err
+	}
+	return s.repo.Delete(ctx, id)
+}
+
+func (s *Service) checkUnused(ctx context.Context, current Registry) error {
 	if s.Jobs != nil {
 		jobs, err := s.Jobs.List(ctx)
 		if err != nil {
@@ -266,7 +278,7 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 			}
 		}
 	}
-	return s.repo.Delete(ctx, id)
+	return nil
 }
 
 // OverrideSrcImages 构造「立即运行带子集」的配置快照：校验子集合法性
@@ -286,6 +298,21 @@ func (s *Service) OverrideSrcImages(ctx context.Context, cfg json.RawMessage, im
 	}
 	if len(expanded) == 0 {
 		return nil, fmt.Errorf("%w: src_images cannot be empty", job.ErrInvalid)
+	}
+	configured, err := ExpandSrcImages(taskCfg.SrcImages)
+	if err != nil {
+		return nil, err
+	}
+	allowed := make(map[string]string, len(configured))
+	for _, ref := range configured {
+		allowed[image.ParseReference(ref).FullName()] = ref
+	}
+	for i, ref := range expanded {
+		original, ok := allowed[image.ParseReference(ref).FullName()]
+		if !ok {
+			return nil, fmt.Errorf("%w: image %q is not configured for this job", job.ErrInvalid, ref)
+		}
+		expanded[i] = original
 	}
 	taskCfg.SrcImages = expanded
 	return MarshalTaskConfig(taskCfg)
