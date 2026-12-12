@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -13,6 +14,8 @@ import (
 // 编排；调用方不接触存储细节。
 type Service struct {
 	repo Repository
+	// 串行化跨任务的配置校验与提交，避免两个请求同时通过互斥资源的归属检查。
+	mutations sync.Mutex
 	// executors 是按类型静态注册的执行器表；未注册的类型不可创建。
 	executors map[JobKind]Executor
 	// Now 返回当前时间；默认 UTC time.Now，测试可注入固定时钟。
@@ -52,6 +55,8 @@ func normalizedConfig(cfg json.RawMessage) (json.RawMessage, error) {
 
 // Create 校验并创建 Job：公共字段校验 → 执行器领域校验 → 落库。
 func (s *Service) Create(ctx context.Context, input CreateInput) (Job, error) {
+	s.mutations.Lock()
+	defer s.mutations.Unlock()
 	name := strings.TrimSpace(input.Name)
 	if name == "" {
 		return Job{}, fmt.Errorf("%w: name is required", ErrInvalid)
@@ -124,6 +129,8 @@ func (s *Service) List(ctx context.Context) ([]Job, error) {
 // once 的消费状态清空；语义未变的同值更新两者都保留。Config 提供时经
 // 执行器校验后整体替换，领域状态重置钩子随更新同事务执行。
 func (s *Service) Update(ctx context.Context, id string, input UpdateInput) (Job, error) {
+	s.mutations.Lock()
+	defer s.mutations.Unlock()
 	current, err := s.repo.Get(ctx, id)
 	if err != nil {
 		return Job{}, err
@@ -202,6 +209,8 @@ func (s *Service) Update(ctx context.Context, id string, input UpdateInput) (Job
 // Delete 删除 Job；领域状态表经 FK CASCADE 清理，执行器的善后回调
 // （如 File 的孤儿 partial 回收）在删除提交后尽力而为执行。
 func (s *Service) Delete(ctx context.Context, id string) error {
+	s.mutations.Lock()
+	defer s.mutations.Unlock()
 	current, err := s.repo.Get(ctx, id)
 	if err != nil {
 		return err

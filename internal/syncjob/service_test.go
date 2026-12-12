@@ -892,3 +892,31 @@ func mustGet(t *testing.T, env *testEnv, in fileJobInput) job.Job {
 	t.Fatalf("job %q not found", in.Name)
 	return job.Job{}
 }
+
+func TestConcurrentCreateSameRoot(t *testing.T) {
+	env := newTestEnv(t)
+	input := env.validInput(t, "first")
+	start := make(chan struct{})
+	results := make(chan error, 8)
+	for range cap(results) {
+		in := input
+		in.Name = newTestName()
+		go func() {
+			<-start
+			_, err := env.createFileJob(context.Background(), in)
+			results <- err
+		}()
+	}
+	close(start)
+	successes := 0
+	for range cap(results) {
+		if err := <-results; err == nil {
+			successes++
+		} else if !errors.Is(err, syncjob.ErrRootOverlap) {
+			t.Fatal(err)
+		}
+	}
+	if successes != 1 {
+		t.Fatalf("created %d jobs with same root", successes)
+	}
+}

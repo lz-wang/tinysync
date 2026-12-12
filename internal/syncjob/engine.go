@@ -120,6 +120,9 @@ func Run(ctx context.Context, opts RunOptions) (RunStats, error) {
 	}
 	plan := BuildPlan(job.Mode, job.RemoteRoot, remoteFiles, selected, managed)
 
+	// 文件变为目录时，旧文件会阻挡子路径的预检和断点清理。
+	stages := newDirectoryStages()
+	defer stages.cleanup()
 	// 5. 本地 preflight：download 目标冲突记为跳过（永不覆盖未知本地文件）。
 	conflicts, err := PreflightLocal(job.LocalRoot, plan)
 	if err != nil {
@@ -133,6 +136,9 @@ func Run(ctx context.Context, opts RunOptions) (RunStats, error) {
 		return stats, fmt.Errorf("filesystem compatibility preflight failed; no local changes were made: %w", err)
 	}
 
+	if err := stages.prepare(job, plan, previous, conflicts); err != nil {
+		return stats, err
+	}
 	downloader := NewDownloader(opts.Remote)
 	downloader.timeout = opts.TransferTimeout
 	// superseded partial 清理已提升为 run-level 批量操作（下方，
@@ -145,7 +151,11 @@ func Run(ctx context.Context, opts RunOptions) (RunStats, error) {
 	// 批量回收（每目录一次 ReadDir）。任一失败整轮失败——与旧的
 	// 逐文件清理失败语义一致，绝不在无法证明清理完成时静默继续。
 	planEntries := make([]planEntry, 0, len(plan.Downloads)+len(plan.Updates)+len(plan.Skips))
-	planEntries = append(planEntries, plan.Downloads...)
+	for _, entry := range plan.Downloads {
+		if _, conflict := conflicts[entry.relPath]; !conflict && stages.children[entry.relPath] == nil {
+			planEntries = append(planEntries, entry)
+		}
+	}
 	planEntries = append(planEntries, plan.Updates...)
 	planEntries = append(planEntries, plan.Skips...)
 	if err := prunePartialsForRun(job.ID, job.SourceID, job.LocalRoot, planEntries); err != nil {
@@ -263,22 +273,36 @@ func Run(ctx context.Context, opts RunOptions) (RunStats, error) {
 		return true, nil
 	}
 
-	// 6a. skip 条目校验本地文件在位：managed synced 但本地缺失时转为
-	// 修复下载；其余 unchanged 只累计 skipped（不写明细）。
+	// 6a. 仅跳过指纹一致的本地普通文件，缺失或损坏时修复，类型冲突时失败。
 	for _, e := range plan.Skips {
 		target, err := resolveLocalTarget(job.LocalRoot, e.relPath)
-		if err == nil {
-			if _, statErr := os.Lstat(target); os.IsNotExist(statErr) {
-				reserved, recordErr := skipReservedNamespace(e, ItemCreate)
-				if recordErr != nil {
-					return stats, recordErr
-				}
-				if reserved {
-					continue
-				}
-				jobs = append(jobs, transferJob{entry: e, action: ItemCreate})
-				continue
+		if err != nil {
+			return stats, err
+		}
+		if err := rejectSymlinkComponents(job.LocalRoot, target); err != nil {
+			return stats, err
+		}
+		info, err := os.Lstat(target)
+		missing := os.IsNotExist(err)
+		if err != nil && !missing {
+			return stats, err
+		}
+		if !missing && !info.Mode().IsRegular() {
+			return stats, fmt.Errorf("expected regular file at %s", target)
+		}
+		if missing || !previous[e.remote.Path].matchesLocal(info) {
+			action := ItemUpdate
+			if missing {
+				action = ItemCreate
 			}
+			reserved, recordErr := skipReservedNamespace(e, action)
+			if recordErr != nil {
+				return stats, recordErr
+			}
+			if !reserved {
+				jobs = append(jobs, transferJob{entry: e, action: action})
+			}
+			continue
 		}
 		stats.FilesSkipped++
 		progress.AddWorkDone(1)
@@ -382,13 +406,17 @@ func Run(ctx context.Context, opts RunOptions) (RunStats, error) {
 				// 在途文件登记：bytes_total 取下载前快照的指纹 size，
 				// 字节计数由 Downloader 拷贝路径经 listener 累加。
 				fp := progress.BeginUnit(j.entry.relPath, j.action, j.entry.remote.Fingerprint.Size)
+				root, rel := job.LocalRoot, j.entry.relPath
+				if stage := stages.children[rel]; stage != nil {
+					root, rel = stage.tree(), rel[len(stage.rel)+1:]
+				}
 				err := downloader.download(transferCtx, TransferSpec{
 					RunID:       opts.RunID,
 					JobID:       job.ID,
 					SourceID:    job.SourceID,
 					LogicalPath: j.entry.remote.Path,
-					LocalRoot:   job.LocalRoot,
-					RelPath:     j.entry.relPath,
+					LocalRoot:   root,
+					RelPath:     rel,
 					Expected:    j.entry.remote.Fingerprint,
 				}, fileProgressListener{fp: fp})
 				progress.EndUnit(j.entry.relPath)
@@ -423,6 +451,10 @@ func Run(ctx context.Context, opts RunOptions) (RunStats, error) {
 			continue
 		}
 		if firstErr != nil || transferCtx.Err() != nil {
+			continue
+		}
+		if stage := stages.children[out.job.entry.relPath]; stage != nil {
+			stage.completed = append(stage.completed, out.job)
 			continue
 		}
 		if err := applySuccess(out.job); err != nil {
@@ -482,7 +514,14 @@ func Run(ctx context.Context, opts RunOptions) (RunStats, error) {
 			if err := rejectSymlinkComponents(job.LocalRoot, target); err != nil {
 				return stats, fmt.Errorf("mirror delete %s: %w", target, err)
 			}
-			removed, err := removeManagedFile(target, previous[remotePath])
+			stage := stages.parents[remotePath]
+			var removed bool
+			if stage != nil {
+				err = stage.install(target, previous[remotePath])
+				removed = err == nil
+			} else {
+				removed, err = removeManagedFile(target, previous[remotePath])
+			}
 			if err != nil {
 				// 文件级失败事件：Mirror 删除失败同样带 path。
 				logging.Infof("event=sync_file_failed job_id=%s run_id=%s path=%s error=%q",
@@ -495,6 +534,13 @@ func Run(ctx context.Context, opts RunOptions) (RunStats, error) {
 					Error:  err.Error(),
 				})
 				return stats, fmt.Errorf("mirror delete %s: %w", target, err)
+			}
+			if stage != nil {
+				for _, child := range stage.completed {
+					if err := applySuccess(child); err != nil {
+						return stats, err
+					}
+				}
 			}
 			if err := opts.Managed.Delete(context.WithoutCancel(ctx), job.ID, []string{remotePath}); err != nil {
 				return stats, err
@@ -521,6 +567,10 @@ func (m ManagedFile) hasLocalFingerprint() bool {
 	return m.LocalSize != nil && m.LocalMtimeNs != nil
 }
 
+func (m ManagedFile) matchesLocal(info os.FileInfo) bool {
+	return m.hasLocalFingerprint() && info.Mode().IsRegular() && info.Size() == *m.LocalSize && info.ModTime().UnixNano() == *m.LocalMtimeNs
+}
+
 // removeManagedFile 仅删除仍与上次落地指纹一致的普通文件。丢失或被替换时只释放管理记录。
 func removeManagedFile(target string, m ManagedFile) (bool, error) {
 	info, err := os.Lstat(target)
@@ -530,7 +580,7 @@ func removeManagedFile(target string, m ManagedFile) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if !info.Mode().IsRegular() || !m.hasLocalFingerprint() || info.Size() != *m.LocalSize || info.ModTime().UnixNano() != *m.LocalMtimeNs {
+	if !m.matchesLocal(info) {
 		return false, nil
 	}
 	if err := os.Remove(target); err != nil && !os.IsNotExist(err) {

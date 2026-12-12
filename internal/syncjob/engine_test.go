@@ -865,3 +865,50 @@ type failDeleteItem struct{}
 func (failDeleteItem) RecordItem(context.Context, RunItem) error {
 	return errorsNew("history write failed")
 }
+
+func TestRepairTruncatedAndRejectDirectory(t *testing.T) {
+	f := newEngineFixture(t, ModeMirror)
+	r := buildRemote(map[string]string{"/a": "data"}, nil)
+	if _, err := f.run(r); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(f.root, "a")
+	if err := os.Truncate(target, 0); err != nil {
+		t.Fatal(err)
+	}
+	if stats, err := f.run(r); err != nil || stats.FilesUpdated != 1 {
+		t.Fatalf("repair: %+v %v", stats, err)
+	}
+	f.mustFile("a", "data")
+	if err := os.Remove(target); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(target, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.run(r); err == nil {
+		t.Fatal("directory counted as synced")
+	}
+}
+
+func TestMirrorFileBecomesDirectory(t *testing.T) {
+	f := newEngineFixture(t, ModeMirror)
+	if _, err := f.run(buildRemote(map[string]string{"/a": "old"}, nil)); err != nil {
+		t.Fatal(err)
+	}
+	next := buildRemote(map[string]string{"/a/one": "one", "/a/two": "two"}, []string{"/a"})
+	next.openErrs["/a/two"] = errorsNew("offline")
+	if _, err := f.run(next); err == nil {
+		t.Fatal("expected failed transfer")
+	}
+	f.mustFile("a", "old")
+	delete(next.openErrs, "/a/two")
+	if stats, err := f.run(next); err != nil || stats.FilesCreated != 2 || stats.FilesDeleted != 1 {
+		t.Fatalf("conversion: %+v %v", stats, err)
+	}
+	f.mustFile("a/one", "one")
+	f.mustFile("a/two", "two")
+	if stats, err := f.run(next); err != nil || stats.FilesSkipped != 2 {
+		t.Fatalf("repeat: %+v %v", stats, err)
+	}
+}

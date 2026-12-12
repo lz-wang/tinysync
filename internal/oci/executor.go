@@ -172,11 +172,13 @@ func (e *OCIExecutor) Run(ctx context.Context, req job.RunRequest) (job.RunResul
 
 	// 明细：每个 (image, dst) 对一行（含 skipped——digest 跳过与
 	// platform_skip 是有意义的按镜像状态，GET /images 依赖）。
+	var recordErr error
 	if req.Items != nil && execErr == nil {
 		progress.SetPhase(job.RunPhaseFinalizing)
+		persistCtx := context.WithoutCancel(ctx)
 		for _, copy := range result.Results {
-			if err := req.Items.RecordItem(ctx, copyToItem(req.RunID, copy)); err != nil {
-				return job.RunResult{}, fmt.Errorf("record oci run item: %w", err)
+			if err := req.Items.RecordItem(persistCtx, copyToItem(req.RunID, copy)); err != nil && recordErr == nil {
+				recordErr = fmt.Errorf("record oci run item: %w", err)
 			}
 		}
 	}
@@ -207,6 +209,8 @@ func (e *OCIExecutor) Run(ctx context.Context, req job.RunRequest) (job.RunResul
 		runErr = execErr
 	case cancelled:
 		runErr = fmt.Errorf("image sync interrupted: %w", ctx.Err())
+	case recordErr != nil:
+		runErr = recordErr
 	case finalStatus == "failure" || finalStatus == "partial_success":
 		runErr = fmt.Errorf("%d of %d image copies failed", result.FailureCount, result.TotalImages)
 	}

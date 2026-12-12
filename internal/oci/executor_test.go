@@ -156,3 +156,31 @@ func TestRejectTransformedDestinationCollision(t *testing.T) {
 		t.Fatal("runtime accepted collision")
 	}
 }
+
+type cancellationRecorder struct{ count int }
+
+func (r *cancellationRecorder) RecordItem(ctx context.Context, item job.RunItem) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	r.count++
+	return nil
+}
+
+func TestCanceledOCIPreservesSummaryAndItems(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	items := &cancellationRecorder{}
+	cfg := json.RawMessage(`{"src_images":["app:v1","web:v1"],"dst_servers":["missing"]}`)
+	result, err := newValidateExecutor().Run(ctx, job.RunRequest{Job: job.Job{Config: cfg}, Items: items})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	var summary runResultSummary
+	if err := json.Unmarshal(result.Result, &summary); err != nil {
+		t.Fatal(err)
+	}
+	if items.count != 2 || summary.TotalImages != 2 || summary.Status != "cancelled" {
+		t.Fatalf("items=%d summary=%+v", items.count, summary)
+	}
+}
