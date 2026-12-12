@@ -110,6 +110,8 @@ func TestBuildPlanPendingForcesUpdate(t *testing.T) {
 	managed := []ManagedFile{managedEntry("/a.txt", 2, "\"v2\"")}
 	// 模拟中断现场：pending 已登记新指纹，本地还是旧内容。
 	managed[0].State = StatePending
+	managed[0].LocalSize = new(int64)
+	managed[0].LocalMtimeNs = new(int64)
 
 	plan := BuildPlan(ModeMirror, "/", remoteFiles, setOf("a.txt"), managed)
 	if got := rels(plan.Updates); len(got) != 1 || got[0] != "a.txt" {

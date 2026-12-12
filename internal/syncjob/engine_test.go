@@ -802,3 +802,66 @@ func TestRunTransferCancellationAfterFirstFailure(t *testing.T) {
 		t.Errorf("b.txt exists after cancelled transfer (%v), want absent", statErr)
 	}
 }
+
+func TestMirrorUnconfirmedDownload(t *testing.T) {
+	f := newEngineFixture(t, ModeMirror)
+	r := buildRemote(map[string]string{"/a": "remote"}, nil)
+	r.openErrs["/a"] = errorsNew("offline")
+	if _, err := f.run(r); err == nil {
+		t.Fatal("expected failure")
+	}
+	if err := os.WriteFile(filepath.Join(f.root, "a"), []byte("local"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	delete(r.openErrs, "/a")
+	for _, remote := range []*engineRemote{r, buildRemote(nil, nil)} {
+		if _, err := f.run(remote); err != nil {
+			t.Fatal(err)
+		}
+		f.mustFile("a", "local")
+	}
+	if len(f.managed.files) != 0 {
+		t.Fatal("pending authorization retained")
+	}
+}
+
+func TestMirrorReleasesEachDeletion(t *testing.T) {
+	f := newEngineFixture(t, ModeMirror)
+	if _, err := f.run(buildRemote(map[string]string{"/a": "one", "/b": "two", "/c": "three"}, nil)); err != nil {
+		t.Fatal(err)
+	}
+	b := filepath.Join(f.root, "b")
+	if err := os.Remove(b); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(b, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(f.root, "c"), []byte("local"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	opts := RunOptions{Job: f.job, Managed: f.managed, Remote: buildRemote(nil, nil), Items: failDeleteItem{}}
+	if _, err := Run(context.Background(), opts); err == nil {
+		t.Fatal("expected interrupted deletion")
+	}
+	if _, ok := f.managed.files["/a"]; ok {
+		t.Fatal("stale deletion authority")
+	}
+	if err := os.WriteFile(filepath.Join(f.root, "a"), []byte("local"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.run(buildRemote(nil, nil)); err != nil {
+		t.Fatal(err)
+	}
+	f.mustFile("a", "local")
+	f.mustFile("c", "local")
+	if info, err := os.Stat(b); err != nil || !info.IsDir() {
+		t.Fatal("directory removed")
+	}
+}
+
+type failDeleteItem struct{}
+
+func (failDeleteItem) RecordItem(context.Context, RunItem) error {
+	return errorsNew("history write failed")
+}

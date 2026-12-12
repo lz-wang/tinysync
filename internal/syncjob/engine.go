@@ -114,6 +114,10 @@ func Run(ctx context.Context, opts RunOptions) (RunStats, error) {
 	if err != nil {
 		return stats, err
 	}
+	previous := make(map[string]ManagedFile, len(managed))
+	for _, m := range managed {
+		previous[m.RemotePath] = m
+	}
 	plan := BuildPlan(job.Mode, job.RemoteRoot, remoteFiles, selected, managed)
 
 	// 5. 本地 preflight：download 目标冲突记为跳过（永不覆盖未知本地文件）。
@@ -173,9 +177,14 @@ func Run(ctx context.Context, opts RunOptions) (RunStats, error) {
 	}
 
 	// markPending 在派发前登记 pending（协调者串行写）：pending 先行
-	// 登记保证传输中断的文件留在 managed 中（Mirror 授权语义完整）。
+	// 仅更新已有文件时保留上次成功落地的指纹。首次下载不授予删除权限。
 	markPending := func(j transferJob) error {
+		var old ManagedFile
+		if j.action == ItemUpdate {
+			old = previous[j.entry.remote.Path]
+		}
 		return opts.Managed.Upsert(ctx, []ManagedFile{{
+			LocalSize: old.LocalSize, LocalMtimeNs: old.LocalMtimeNs,
 			JobID:        job.ID,
 			RemotePath:   j.entry.remote.Path,
 			LocalRelPath: j.entry.relPath,
@@ -451,7 +460,7 @@ func Run(ctx context.Context, opts RunOptions) (RunStats, error) {
 	}
 
 	// 8. Mirror remote-delete：先删本地 managed 文件（缺失视为已完成），
-	//    全部成功后清理 metadata；任一失败保留 metadata 供下轮重试。
+	//    每项完成即释放授权，重试时仍须核对上次落地指纹。
 	//    删除与下载同等对待：执行前校验既有路径组件，父目录出现
 	//    symlink 一律拒绝——lexical 路径落在 LocalRoot 之内不代表
 	//    解析后的真实目标也在之内。
@@ -473,7 +482,8 @@ func Run(ctx context.Context, opts RunOptions) (RunStats, error) {
 			if err := rejectSymlinkComponents(job.LocalRoot, target); err != nil {
 				return stats, fmt.Errorf("mirror delete %s: %w", target, err)
 			}
-			if err := os.Remove(target); err != nil && !os.IsNotExist(err) {
+			removed, err := removeManagedFile(target, previous[remotePath])
+			if err != nil {
 				// 文件级失败事件：Mirror 删除失败同样带 path。
 				logging.Infof("event=sync_file_failed job_id=%s run_id=%s path=%s error=%q",
 					job.ID, opts.RunID, rel, err.Error())
@@ -486,18 +496,47 @@ func Run(ctx context.Context, opts RunOptions) (RunStats, error) {
 				})
 				return stats, fmt.Errorf("mirror delete %s: %w", target, err)
 			}
+			if err := opts.Managed.Delete(context.WithoutCancel(ctx), job.ID, []string{remotePath}); err != nil {
+				return stats, err
+			}
+			if !removed {
+				if err := recordItem(RunItem{Target: rel, Action: ItemRelinquish, Status: ItemSucceeded}); err != nil {
+					return stats, err
+				}
+				progress.AddWorkDone(1)
+				continue
+			}
 			stats.FilesDeleted++
 			if err := recordItem(RunItem{Target: rel, Action: ItemDelete, Status: ItemSucceeded}); err != nil {
 				return stats, err
 			}
 			progress.AddWorkDone(1)
 		}
-		if err := opts.Managed.Delete(ctx, job.ID, plan.Deletes); err != nil {
-			return stats, err
-		}
 	}
 
 	return stats, nil
+}
+
+func (m ManagedFile) hasLocalFingerprint() bool {
+	return m.LocalSize != nil && m.LocalMtimeNs != nil
+}
+
+// removeManagedFile 仅删除仍与上次落地指纹一致的普通文件。丢失或被替换时只释放管理记录。
+func removeManagedFile(target string, m ManagedFile) (bool, error) {
+	info, err := os.Lstat(target)
+	if os.IsNotExist(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if !info.Mode().IsRegular() || !m.hasLocalFingerprint() || info.Size() != *m.LocalSize || info.ModTime().UnixNano() != *m.LocalMtimeNs {
+		return false, nil
+	}
+	if err := os.Remove(target); err != nil && !os.IsNotExist(err) {
+		return false, err
+	}
+	return true, nil
 }
 
 // transferFailure 包装传输失败错误，说明后续 metadata 变更与删除被跳过。

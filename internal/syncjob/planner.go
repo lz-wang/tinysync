@@ -86,7 +86,7 @@ func BuildPlan(mode Mode, remoteRoot string, remoteFiles []source.FileInfo, sele
 			if wasManaged {
 				plan.Relinquish = append(plan.Relinquish, e.fi.Path)
 			}
-		case !wasManaged:
+		case !wasManaged || (managedRec.State == StatePending && !managedRec.hasLocalFingerprint()):
 			plan.Downloads = append(plan.Downloads, planEntry{relPath: e.rel, remote: e.fi, action: ActionDownload})
 		case managedRec.State == StatePending:
 			// 上一轮传输中断（pending 先行登记后未推进 synced）：本地
@@ -103,6 +103,10 @@ func BuildPlan(mode Mode, remoteRoot string, remoteFiles []source.FileInfo, sele
 	var gone []string
 	for _, m := range managed {
 		if _, stillThere := remoteByPath[m.RemotePath]; !stillThere {
+			if m.State == StatePending && !m.hasLocalFingerprint() {
+				plan.Relinquish = append(plan.Relinquish, m.RemotePath)
+				continue
+			}
 			gone = append(gone, m.RemotePath)
 		}
 	}
