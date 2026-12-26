@@ -49,7 +49,8 @@ function cropAvatar(file: File): Promise<string> {
                 )
                 resolve(canvas.toDataURL('image/jpeg', 0.85))
             }
-            image.src = String(reader.result)
+            if (typeof reader.result !== 'string') return reject(new Error('读取失败'))
+            image.src = reader.result
         }
         reader.readAsDataURL(file)
     })
@@ -77,8 +78,9 @@ export default function AccountSettings() {
             setSaving(false)
         }
     }
+    const passwordTooShort = Array.from(next).length < 6
     const changePassword = async () => {
-        if (!current || !next || next !== confirm || [...next].length < 6) return
+        if (!current || !next || next !== confirm || passwordTooShort) return
         setSaving(true)
         try {
             await updateProfile({ current_password: current, new_password: next })
@@ -196,9 +198,9 @@ export default function AccountSettings() {
                             type="password"
                             autoComplete="new-password"
                             value={next}
-                            error={next !== '' && [...next].length < 6}
+                            error={next !== '' && passwordTooShort}
                             helperText={
-                                next !== '' && [...next].length < 6
+                                next !== '' && passwordTooShort
                                     ? '新密码至少需要 6 个字符'
                                     : '至少 6 个字符'
                             }
@@ -222,7 +224,7 @@ export default function AccountSettings() {
                     <Button
                         variant="contained"
                         disabled={
-                            saving || !current || !next || next !== confirm || [...next].length < 6
+                            saving || !current || !next || next !== confirm || passwordTooShort
                         }
                         onClick={() => void changePassword()}
                     >

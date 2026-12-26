@@ -32,7 +32,7 @@ export default function SharedBrowsePage() {
     const { slug = '', '*': routePath = '' } = useParams()
     const navigate = useNavigate()
     const path = useMemo(
-        () => `/${routePath.split('/').filter(Boolean).join('/')}` || '/',
+        () => `/${routePath.split('/').filter(Boolean).join('/')}`,
         [routePath],
     )
     const [entries, setEntries] = useState<FileEntry[]>([])

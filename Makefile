@@ -8,7 +8,7 @@
 	build build-all build-os package-os dist \
 	test coverage check format setup clean version help ci integration integration-smb hardening benchmark \
 	benchmark-record benchmark-compare _install-benchstat \
-	web-install web-ci-install web-lint web-typecheck web-test web-build web-format \
+	web-install web-ci-install web-check web-lint web-typecheck web-test web-build web-format \
 	_build-platform _package-platform _check-platform \
 	_install-go-tools _check-go-format _check-go-mod
 
@@ -25,7 +25,7 @@ GO := go
 # 保证误引入 cgo 依赖（如 mattn/go-sqlite3）在 make test 阶段即暴露，
 # 而不是等 cross-build 才发现。
 GOENV ?= CGO_ENABLED=0
-NPM := npm
+PNPM ?= pnpm
 TAR := tar
 ZIP := zip
 GOIMPORTS_REVISER := goimports-reviser
@@ -363,11 +363,10 @@ _install-benchstat:
 
 ## Run read-only static checks and tests.
 ## web-test 纳入 check：Vitest 用例（deep-link、组件状态一致性）与
-## Go 测试同一道 CI 门禁，避免只靠人工 npm test 才发现回归。
+## Go 测试同一道 CI 门禁，避免只靠人工 pnpm test 才发现回归。
 check: _check-go-format _check-go-mod
 	@$(GOENV) $(GO) vet ./...
-	@$(MAKE) --no-print-directory web-lint
-	@$(MAKE) --no-print-directory web-typecheck
+	@$(MAKE) --no-print-directory web-check
 	@$(MAKE) --no-print-directory web-test
 	@$(MAKE) --no-print-directory test
 
@@ -407,31 +406,36 @@ ci: _install-go-tools web-ci-install
 
 ## Install Web dependencies locally.
 web-install:
-	@cd "$(WEB_DIR)" && $(NPM) install
+	@cd "$(WEB_DIR)" && $(PNPM) install
 
 ## Install exact Web dependencies in CI.
 web-ci-install:
-	@cd "$(WEB_DIR)" && $(NPM) ci
+	@cd "$(WEB_DIR)" && $(PNPM) install --frozen-lockfile
 
-## Check Web sources with Biome.
+## Run all static Web checks.
+web-check:
+	@$(PNPM) -C "$(WEB_DIR)" check
+
+## Check Web sources with Oxlint.
 web-lint:
-	@cd "$(WEB_DIR)" && $(NPM) run lint
+	@cd "$(WEB_DIR)" && $(PNPM) run lint
+	@$(PNPM) -C "$(WEB_DIR)" lint:typed
 
 ## Type-check Web sources.
 web-typecheck:
-	@cd "$(WEB_DIR)" && $(NPM) run type-check
+	@cd "$(WEB_DIR)" && $(PNPM) run type-check
 
 ## Run Web unit tests (Vitest).
 web-test:
-	@cd "$(WEB_DIR)" && $(NPM) test
+	@cd "$(WEB_DIR)" && $(PNPM) test
 
 ## Build React WebUI for Go embedding.
 web-build:
-	@cd "$(WEB_DIR)" && $(NPM) run build
+	@cd "$(WEB_DIR)" && $(PNPM) run build
 
-## Format Web sources with Biome.
+## Format Web sources with Oxfmt.
 web-format:
-	@cd "$(WEB_DIR)" && $(NPM) run format
+	@cd "$(WEB_DIR)" && $(PNPM) run format
 
 ## Build and start the server locally.
 serve: build
@@ -476,8 +480,9 @@ help:
 	@echo ""
 	@echo "Web:"
 	@echo "  make web-install    Install Web dependencies"
-	@echo "  make web-ci-install Install exact Web dependencies (npm ci)"
-	@echo "  make web-lint       Check Web sources with Biome"
+	@echo "  make web-ci-install Install exact Web dependencies (pnpm install --frozen-lockfile)"
+	@echo "  make web-check      Run Oxlint, Oxfmt and TypeScript checks"
+	@echo "  make web-lint       Check Web sources with Oxlint"
 	@echo "  make web-test       Run Web unit tests (Vitest)"
 	@echo "  make web-build      Build WebUI for embedding"
 	@echo ""

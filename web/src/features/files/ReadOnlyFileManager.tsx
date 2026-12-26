@@ -127,7 +127,7 @@ export default function ReadOnlyFileManager({
     const openDirectory = (nextPath: string) => onPathChange(nextPath)
     const selectedEntry = entries.find(entry => entry.path === more)
     const pathParts = useMemo(() => path.split('/').filter(Boolean), [path])
-    const parentPath = pathParts.length === 0 ? '/' : `/${pathParts.slice(0, -1).join('/')}` || '/'
+    const parentPath = pathParts.length === 0 ? '/' : `/${pathParts.slice(0, -1).join('/')}`
     const sortedEntries = useMemo(
         () =>
             [...entries].sort((a, b) => {

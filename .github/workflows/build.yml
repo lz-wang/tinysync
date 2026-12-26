@@ -51,12 +51,17 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v6
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
         with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: web/package-lock.json
+          package_json_file: web/package.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
 
       - name: Set up Go
         uses: actions/setup-go@v6
@@ -130,12 +135,17 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v6
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
         with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: web/package-lock.json
+          package_json_file: web/package.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
 
       - name: Set up Go
         uses: actions/setup-go@v6
@@ -185,12 +195,17 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v6
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
         with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: web/package-lock.json
+          package_json_file: web/package.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
 
       - name: Set up Go
         uses: actions/setup-go@v6
@@ -203,8 +218,8 @@ jobs:
       - name: Build native binary
         shell: bash
         run: |
-          npm ci --prefix web
-          npm run build --prefix web
+          pnpm -C web install --frozen-lockfile
+          pnpm -C web build
           binary="tinysync"
           if [[ "${RUNNER_OS}" == "Windows" ]]; then binary="tinysync.exe"; fi
           CGO_ENABLED=0 go build -tags webui -trimpath -buildvcs=false \
