@@ -28,3 +28,5 @@
 - README 保留主要特性、快速开始和指南入口。用户操作写入 `docs/guides/`，开发规范写入 `docs/agents/`。
 - 验收报告放入 `docs/reports/`，方案调研放入 `docs/research/`。按需创建 `YYYY-MM-DD-<topic>/README.md`，附件与正文同目录。
 - 引用历史结论前核实版本和适用条件。优先更新已有文档，移动后检查链接。
+
+性能评估先读[基准录制与比较](docs/agents/benchmarks.md)。历史数据见[同步扫描报告](docs/reports/2026-09-21-scan/README.md)。
