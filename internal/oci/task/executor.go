@@ -2,6 +2,7 @@ package task
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -111,7 +112,7 @@ type copyPlan struct {
 	target    string // 目标镜像完整引用（repo:tag）
 	sourceRef string // 源镜像引用（repo:tag）
 	sourceReg string // 源 registry 主机
-	planErr   string // 计划失败原因；非空时直接产出失败结果
+	planErr   error  // 计划失败原因；非空时直接产出失败结果
 }
 
 // ValidateTargets 使用实际复制计划检查路径变换后的目标，保存和运行前各检查一次。
@@ -119,13 +120,16 @@ func (e *TaskExecutor) ValidateTargets(res registry.Resolver, images, destinatio
 	seen := make(map[string]string)
 	for _, ref := range images {
 		for _, dst := range destinations {
-			plan := e.planCopy(res, ref, dst)
-			if plan.planErr != "" {
-				continue
-			} // 未配置目标由执行阶段记录逐项错误。
-			tag, err := name.NewTag(plan.target)
+			target, err := BuildDestinationPath(res, ref, dst)
+			if errors.Is(err, errMissingDestination) {
+				continue // 目标在保存后被删除时，执行阶段逐项记录失败。
+			}
 			if err != nil {
-				return fmt.Errorf("invalid destination %q: %w", plan.target, err)
+				return err
+			}
+			tag, err := name.NewTag(target)
+			if err != nil {
+				return fmt.Errorf("invalid destination %q: %w", target, err)
 			}
 			if other, ok := seen[tag.Name()]; ok {
 				return fmt.Errorf("source images %q and %q map to the same destination %q", other, ref, tag.Name())
@@ -177,7 +181,7 @@ func (e *TaskExecutor) ExecuteTask(ctx context.Context, res registry.Resolver, t
 	// Process each image to each destination
 	for _, imageRef := range images {
 		for _, dstServer := range task.DstServers {
-			plan := e.planCopy(res, imageRef, dstServer)
+			plan := planCopy(res, imageRef, dstServer)
 			wg.Add(1)
 			go func(plan copyPlan) {
 				defer wg.Done()
@@ -254,11 +258,13 @@ func (e *TaskExecutor) parseSrcImages(srcImages []string) ([]string, error) {
 	return images, nil
 }
 
+var errMissingDestination = errors.New("destination server not found")
+
 // planCopy 预解析一个 (image, dst) 对：目标 registry 配置、源 registry
 // 凭据与目标镜像完整引用（BuildDestinationPath 变换后的 dst repo:tag）。
 // 计划失败（目标未配置 / 引用非法）产出带 planErr 的退化计划，复制阶段
 // 直接映射为失败结果。
-func (e *TaskExecutor) planCopy(res registry.Resolver, imageRef, dstServerName string) copyPlan {
+func planCopy(res registry.Resolver, imageRef, dstServerName string) copyPlan {
 	plan := copyPlan{
 		sourceRef: imageRef,
 		dstName:   dstServerName,
@@ -267,21 +273,16 @@ func (e *TaskExecutor) planCopy(res registry.Resolver, imageRef, dstServerName s
 	// Get destination registry config
 	dstRegConfig := res.RegistryByName(dstServerName)
 	if dstRegConfig == nil {
-		plan.planErr = fmt.Sprintf("destination server '%s' not found", dstServerName)
+		plan.planErr = fmt.Errorf("%w: %q", errMissingDestination, dstServerName)
 		return plan
 	}
 
-	// 计算 dstRegistry，与目标明细中的逻辑保持一致
-	dstRegistry := dstRegConfig.Registry
-	if dstRegConfig.Namespace != "" {
-		dstRegistry = dstRegConfig.Registry + "/" + dstRegConfig.Namespace
-	}
-	plan.dstPath = dstRegistry
+	plan.dstPath = destinationBase(dstRegConfig)
 
 	// Parse the source image reference
 	sourceImageRef := image.ParseReference(imageRef)
 	if sourceImageRef == nil {
-		plan.planErr = fmt.Sprintf("invalid image reference: %s", imageRef)
+		plan.planErr = fmt.Errorf("invalid image reference: %s", imageRef)
 		return plan
 	}
 	plan.sourceReg = sourceImageRef.Registry
@@ -289,10 +290,11 @@ func (e *TaskExecutor) planCopy(res registry.Resolver, imageRef, dstServerName s
 	// Construct full repo names for ORAS
 	sourceFullRepoName := sourceImageRef.FullRepoName()
 
-	// Find source registry config by exact hostname match
-	// （未配置的公共 registry 由 resolver 返回匿名零值配置：
-	// 匿名访问、验证 TLS——零值即安全默认）
-	sourceRegistryConfig := res.RegistryByHost(sourceImageRef.Registry)
+	sourceRegistryConfig, err := res.RegistryForSource(sourceImageRef)
+	if err != nil {
+		plan.planErr = fmt.Errorf("cannot resolve source %q: %w", imageRef, err)
+		return plan
+	}
 
 	// 构建目标镜像名称
 	destFullRepoName := buildDestinationPath(sourceFullRepoName, sourceRegistryConfig, dstRegConfig)
@@ -349,9 +351,9 @@ func (e *TaskExecutor) executeCopy(
 		result.Destination = fmt.Sprintf("%s/%s", plan.dstName, plan.sourceRef)
 	}
 
-	if plan.planErr != "" {
+	if plan.planErr != nil {
 		result.Success = false
-		result.Error = plan.planErr
+		result.Error = plan.planErr.Error()
 		e.logger.Errorf("image sync failed: %s source=%s destination=%s", plan.planErr, plan.sourceRef, result.Destination)
 		return result
 	}
@@ -472,34 +474,10 @@ func buildDestinationPath(
 	return dstBase + "/" + sourceFullRepoName
 }
 
-// BuildDestinationPath constructs the destination path for an image reference
-func BuildDestinationPath(imageRef string, srcRegistries []registry.RegistryConfig, dstRegConfig registry.RegistryConfig) string {
-	sourceImageRef := image.ParseReference(imageRef)
-	if sourceImageRef == nil {
-		return ""
-	}
-
-	sourceFullRepoName := sourceImageRef.FullRepoName()
-
-	var sourceRegistryConfig *registry.RegistryConfig
-	for i := range srcRegistries {
-		if srcRegistries[i].Registry == sourceImageRef.Registry {
-			sourceRegistryConfig = &srcRegistries[i]
-			break
-		}
-	}
-
-	if sourceRegistryConfig == nil {
-		// Default source registry config for public registries
-		// （匿名访问、验证 TLS —— 零值即安全默认）
-		sourceRegistryConfig = &registry.RegistryConfig{
-			Registry: sourceImageRef.Registry,
-			Name:     sourceImageRef.Registry,
-		}
-	}
-
-	destFullRepoName := buildDestinationPath(sourceFullRepoName, sourceRegistryConfig, &dstRegConfig)
-	return destFullRepoName + ":" + sourceImageRef.Tag
+// BuildDestinationPath 使用实际复制计划生成目标引用。
+func BuildDestinationPath(res registry.Resolver, ref, dst string) (string, error) {
+	plan := planCopy(res, ref, dst)
+	return plan.target, plan.planErr
 }
 
 // transformPathForEncode 将 / 替换为 separator，用于同步到有固定 namespace 的 registry

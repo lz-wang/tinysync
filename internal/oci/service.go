@@ -451,7 +451,7 @@ func repositoryRegistry(rows []Registry, ref *image.ImageReference, selected str
 		}
 	}
 	if ambiguous {
-		return Registry{}, ambiguousRegistry()
+		return Registry{}, &Error{Code: "registry_ambiguous", Message: "multiple primary configurations match the same registry namespace"}
 	}
 	if best != nil {
 		return *best, nil
@@ -471,7 +471,7 @@ func infoForRegistry(row Registry) *image.RegistryInfo {
 
 func namespaceAllowed(row Registry, repository string) bool {
 	ns := row.Namespace()
-	return ns == "" || strings.HasPrefix(repository, strings.TrimSuffix(ns, "/")+"/")
+	return ns == "" || strings.HasPrefix(repository, ns+"/")
 }
 
 // SearchRemoteRepositories 在配置的 Registry 内做有界 catalog 扫描
@@ -537,7 +537,10 @@ func (s *Service) ListTags(ctx context.Context, input string) (*ImageTagsResult,
 	if err != nil {
 		return nil, err
 	}
-	cfg := res.RegistryByHost(repo.Registry)
+	cfg, err := res.RegistryForSource(repo)
+	if err != nil {
+		return nil, err
+	}
 	tags, err := s.client.ListTags(ctx, repo.FullRepoName(), infoForRegistryRow(cfg), res)
 	if err != nil {
 		return nil, AsError(err)

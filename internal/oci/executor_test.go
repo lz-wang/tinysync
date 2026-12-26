@@ -187,10 +187,10 @@ func TestCanceledOCIPreservesSummaryAndItems(t *testing.T) {
 
 func TestImageDestinationPaths(t *testing.T) {
 	cnb := Registry{
-		Host:          "docker.cnb.cool/lzwang/mirrors",
+		Name: "cnb", Kind: KindPrimary, Host: "docker.cnb.cool/lzwang/mirrors",
 		PathTransform: &registry.PathTransformConfig{Mode: "encode", Separator: "---"},
 	}
-	zot := Registry{Host: "home-zot.lzwang.com"}
+	zot := Registry{Name: "zot", Kind: KindPrimary, Host: "home-zot.lzwang.com"}
 	for _, tc := range []struct {
 		source string
 		dst    Registry
@@ -212,9 +212,59 @@ func TestImageDestinationPaths(t *testing.T) {
 			if err != nil || len(refs) != 1 {
 				t.Fatalf("ExpandSrcImages = %v, %v", refs, err)
 			}
-			if got := task.BuildDestinationPath(refs[0], nil, tc.dst.RegistryConfig()); got != tc.want {
+			res := newResolver([]Registry{tc.dst})
+			got, err := task.BuildDestinationPath(res, refs[0], tc.dst.Name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != tc.want {
 				t.Errorf("destination = %q, want %q", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestDecodeCNBToZot(t *testing.T) {
+	for _, mode := range []string{"both", "decode"} {
+		res := newResolver([]Registry{
+			{Name: "other", Kind: KindPrimary, Host: "docker.cnb.cool/lzwang/other"},
+			{Name: "parent", Kind: KindPrimary, Host: "docker.cnb.cool/lzwang"},
+			{Name: "cnb", Kind: KindPrimary, Host: "docker.cnb.cool/lzwang/mirrors",
+				PathTransform: &registry.PathTransformConfig{Mode: mode, Separator: "---"}},
+			{Name: "zot", Kind: KindPrimary, Host: "home-zot.lzwang.com"},
+		})
+		for _, tc := range []struct{ source, want string }{
+			{"docker.cnb.cool/lzwang/mirrors/docker.io---library---alpine:3", "home-zot.lzwang.com/docker.io/library/alpine:3"},
+			{"docker.cnb.cool/lzwang/mirrors/docker.io---valkey---valkey:8", "home-zot.lzwang.com/docker.io/valkey/valkey:8"},
+			{"docker.cnb.cool/lzwang/mirrors/ghcr.io---steveiliop56---tinyauth:latest", "home-zot.lzwang.com/ghcr.io/steveiliop56/tinyauth:latest"},
+			{"docker.cnb.cool/lzwang/mirrors/quay.io---minio---minio:latest", "home-zot.lzwang.com/quay.io/minio/minio:latest"},
+		} {
+			t.Run(mode+"/"+tc.source, func(t *testing.T) {
+				got, err := task.BuildDestinationPath(res, tc.source, "zot")
+				if err != nil || got != tc.want {
+					t.Fatalf("destination = %q, %v, want %q", got, err, tc.want)
+				}
+			})
+		}
+	}
+}
+
+func TestAmbiguousSourceRejected(t *testing.T) {
+	rows := []Registry{
+		{Name: "one", Kind: KindPrimary, Host: "src.example/team"},
+		{Name: "two", Kind: KindPrimary, Host: "src.example/team/"},
+		{Name: "dst", Kind: KindPrimary, Host: "dst.example"},
+	}
+	e := NewOCIExecutor(&fakeProvider{res: newResolver(rows)}, nil)
+	cfg := json.RawMessage(`{"src_images":["src.example/team/app:1"],"dst_servers":["dst"]}`)
+	if _, err := e.Validate(t.Context(), "", cfg); !errors.Is(err, job.ErrInvalid) {
+		t.Fatalf("validate: %v", err)
+	}
+	var matchErr *Error
+	if _, err := e.Run(t.Context(), job.RunRequest{Job: job.Job{Config: cfg}}); !errors.As(err, &matchErr) || matchErr.Code != "registry_ambiguous" {
+		t.Fatalf("run: %v", err)
+	}
+	if _, err := newTestService(rows, nil).ListTags(t.Context(), "src.example/team/app"); !errors.As(err, &matchErr) || matchErr.Code != "registry_ambiguous" {
+		t.Fatalf("list tags: %v", err)
 	}
 }

@@ -204,9 +204,8 @@ func TestServiceDeleteReferencedByJob(t *testing.T) {
 	}
 }
 
-// 快照 resolver：按名 / 按主机查 primary，未配置主机返回匿名零值配置，
-// mirror 映射与 docker.io 跳过 primary 特判随 resolver 走（oci-sync
-// FindRegistryByHost / GetMirror / shouldSkipPrimarySourceRegistry 语义）。
+// 快照 resolver：按名 / 按仓库查 primary，未配置主机返回匿名零值配置，
+// mirror 映射与 docker.io 跳过 primary 特判随 resolver 走。
 func TestSnapshotResolver(t *testing.T) {
 	res := newResolver([]Registry{
 		{ID: "1", Name: "zot", Kind: KindPrimary, Host: "zot.example.com", Username: "u", Password: "p"},
@@ -224,10 +223,10 @@ func TestSnapshotResolver(t *testing.T) {
 		t.Fatalf("unknown name = %+v, want nil", got)
 	}
 
-	if got := res.RegistryByHost("zot.example.com"); got == nil || got.Name != "zot" {
-		t.Fatalf("RegistryByHost exact = %+v", got)
+	if got, err := res.RegistryForSource(registryRef(t, "zot.example.com/app")); err != nil || got == nil || got.Name != "zot" {
+		t.Fatalf("RegistryForSource exact = %+v", got)
 	}
-	if got := res.RegistryByHost("evilzot.example.com"); got == nil || got.Username != "" || got.Registry != "evilzot.example.com" {
+	if got, err := res.RegistryForSource(registryRef(t, "evilzot.example.com/app")); err != nil || got == nil || got.Username != "" || got.Registry != "evilzot.example.com" {
 		t.Fatalf("unconfigured host should fall back to anonymous zero config: %+v", got)
 	}
 
@@ -334,5 +333,24 @@ func TestRegistrySelection(t *testing.T) {
 	reg, err = repositoryRegistry(rows, registryRef(t, "ghcr.io/xxx/yyy:latest"), "")
 	if err != nil || reg.Name != "ghcr.io" || reg.Username != "" {
 		t.Fatalf("anonymous fallback: %v / %+v", err, reg)
+	}
+}
+
+func TestSourceRegistryNamespaceCredentials(t *testing.T) {
+	rows := []Registry{
+		{Kind: KindPrimary, Host: "src.example/team/mirrors/", Username: "nested", PlainHTTP: true},
+		{Kind: KindPrimary, Host: "src.example/team", Username: "parent"},
+	}
+	res := newResolver(rows)
+	for _, tc := range []struct{ path, user string }{
+		{"team/mirrors/app", "nested"},
+		{"team/mirrors-other/app", "parent"},
+		{"team/mirrors", "parent"},
+		{"team-other/app", ""},
+	} {
+		got, err := res.RegistryForSource(registryRef(t, "src.example/"+tc.path))
+		if err != nil || got.Username != tc.user || got.PlainHTTP != (tc.user == "nested") {
+			t.Fatalf("unexpected source credentials or transport for %s: %v", tc.path, err)
+		}
 	}
 }

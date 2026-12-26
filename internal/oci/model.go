@@ -94,7 +94,7 @@ func (r Registry) splitHost() (registryHost, namespace string) {
 	if len(parts) == 1 {
 		return parts[0], ""
 	}
-	return parts[0], parts[1]
+	return parts[0], strings.TrimRight(parts[1], "/")
 }
 
 // RegistryConfig 把行转换为引擎的运行时配置形态（host 拆分出 namespace）。

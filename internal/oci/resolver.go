@@ -1,8 +1,7 @@
 package oci
 
 import (
-	"strings"
-
+	"tinysync/internal/oci/image"
 	"tinysync/internal/oci/registry"
 )
 
@@ -14,7 +13,7 @@ import (
 // 引擎（registry.Client）内不出现任何主机名特判。Mirror 与上游使用各自的凭据。
 type snapshotResolver struct {
 	primariesByName map[string]registry.RegistryConfig
-	primariesByHost map[string][]registry.RegistryConfig
+	primariesByHost map[string][]Registry
 	mirrors         map[string]registry.SourcePolicy
 }
 
@@ -23,7 +22,7 @@ type snapshotResolver struct {
 func newResolver(rows []Registry) *snapshotResolver {
 	res := &snapshotResolver{
 		primariesByName: make(map[string]registry.RegistryConfig),
-		primariesByHost: make(map[string][]registry.RegistryConfig),
+		primariesByHost: make(map[string][]Registry),
 		mirrors:         make(map[string]registry.SourcePolicy),
 	}
 	for _, row := range rows {
@@ -31,7 +30,7 @@ func newResolver(rows []Registry) *snapshotResolver {
 		case KindPrimary:
 			cfg := row.RegistryConfig()
 			res.primariesByName[cfg.Name] = cfg
-			res.primariesByHost[cfg.Registry] = append(res.primariesByHost[cfg.Registry], cfg)
+			res.primariesByHost[cfg.Registry] = append(res.primariesByHost[cfg.Registry], row)
 		case KindMirror:
 			policy := registry.SourcePolicy{MirrorInfo: *infoForRegistry(row)}
 			for _, address := range row.Mirrors {
@@ -56,19 +55,14 @@ func (r *snapshotResolver) RegistryByName(name string) *registry.RegistryConfig 
 	return &cfg
 }
 
-// RegistryByHost 实现 registry.Resolver：按纯主机名精确匹配 primary
-// Registry（"ghcr.io" 不会匹配 "evilghcr.io"，凭据不落到错误 Registry，
-// 多行同主机时取第一行——与 oci-sync FindRegistryByHost 语义一致）；
-// 未配置的主机返回匿名零值配置（匿名访问、验证 TLS——零值即安全默认）。
-func (r *snapshotResolver) RegistryByHost(host string) *registry.RegistryConfig {
-	if cfgs := r.primariesByHost[host]; len(cfgs) > 0 {
-		cfg := cfgs[0]
-		return &cfg
+// RegistryForSource 与远端查询共用命名空间匹配规则，凭据与路径转换来自同一条配置。
+func (r *snapshotResolver) RegistryForSource(ref *image.ImageReference) (*registry.RegistryConfig, error) {
+	row, err := repositoryRegistry(r.primariesByHost[ref.Registry], ref, "")
+	if err != nil {
+		return nil, err
 	}
-	return &registry.RegistryConfig{
-		Registry: host,
-		Name:     host,
-	}
+	cfg := row.RegistryConfig()
+	return &cfg, nil
 }
 
 // SourcePolicy 实现 registry.Resolver：docker.io 跳过 primary（mirror
@@ -85,17 +79,6 @@ func (r *snapshotResolver) SourcePolicy(upstreamHost string) registry.SourcePoli
 // 主机名特判。
 func shouldSkipPrimarySourceRegistry(repoRef string) bool {
 	return repoRef == "docker.io"
-}
-
-// anonymousPrimary 是未配置主机的匿名零值配置（与 RegistryByHost 的
-// 缺省返回一致，供 /images 系列端点的公共访问路径使用）。
-func anonymousPrimary(host string) registry.RegistryConfig {
-	return registry.RegistryConfig{Registry: host, Name: host}
-}
-
-// hostOfRepoName 返回完整仓库路径的 registry 主机部分（首段）。
-func hostOfRepoName(repoName string) string {
-	return strings.SplitN(repoName, "/", 2)[0]
 }
 
 // 编译期接口断言。

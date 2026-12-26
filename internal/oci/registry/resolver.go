@@ -56,10 +56,8 @@ type SourcePolicy struct {
 type Resolver interface {
 	// RegistryByName 按配置名查 primary Registry；不存在返回 nil。
 	RegistryByName(name string) *RegistryConfig
-	// RegistryByHost 按纯主机名精确匹配 primary Registry
-	//（"ghcr.io" 不会匹配 "evilghcr.io"，凭据不落到错误 Registry）；
-	// 未配置的主机返回匿名零值配置（匿名访问、验证 TLS——零值即安全默认）。
-	RegistryByHost(host string) *RegistryConfig
+	// RegistryForSource 按主机和最长命名空间匹配源配置。无匹配时匿名访问，匹配不唯一时报错。
+	RegistryForSource(ref *image.ImageReference) (*RegistryConfig, error)
 	// SourcePolicy 返回某上游主机的源端访问决策（docker.io → 跳过
 	// primary、mirror 优先；其余 → primary 优先）。
 	SourcePolicy(upstreamHost string) SourcePolicy

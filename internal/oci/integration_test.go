@@ -327,7 +327,7 @@ func TestIntegrationUnknownDestinationFails(t *testing.T) {
 
 	// 临时目标：Validate 通过后删除，模拟运行期配置失配。
 	if _, err := env.svc.Create(context.Background(), oci.CreateInput{
-		Name: "temp", Kind: oci.KindPrimary, Host: env.host, PlainHTTP: true,
+		Name: "temp", Kind: oci.KindPrimary, Host: env.host + "/temp", PlainHTTP: true,
 		StripRegistries: []string{env.host},
 	}); err != nil {
 		t.Fatalf("create temp registry: %v", err)
@@ -397,5 +397,34 @@ func TestFilteredSingleImageDigestSkip(t *testing.T) {
 		if len(items.items) != 1 || items.items[0].Status != want {
 			t.Fatalf("want %s, got %+v", want, items)
 		}
+	}
+}
+
+func TestIntegrationDecodeNestedNamespace(t *testing.T) {
+	env := newIntegrationEnv(t)
+	// 同一主机已有根配置 local。只有更具体的源配置启用解码。
+	_, err := env.svc.Create(t.Context(), oci.CreateInput{
+		Name: "encoded", Kind: oci.KindPrimary, Host: env.host + "/team/mirrors/", PlainHTTP: true,
+		PathTransform: &registry.PathTransformConfig{Mode: "both", Separator: "---"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := env.host + "/team/mirrors/docker.io---valkey---valkey:8"
+	want := env.seedImage(t, src)
+	cfg := json.RawMessage(`{"src_images":["` + src + `"],"dst_servers":["local"]}`)
+	normalized, err := env.executor.Validate(t.Context(), "", cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err, _, _ := env.runOnce(t, "run_decode", normalized); err != nil {
+		t.Fatal(err)
+	}
+	desc, err := remote.Head(mustTag(t, env.host+"/docker.io/valkey/valkey:8"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if desc.Digest.String() != want {
+		t.Fatalf("decoded destination digest = %s, want %s", desc.Digest, want)
 	}
 }

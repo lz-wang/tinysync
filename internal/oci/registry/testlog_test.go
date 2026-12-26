@@ -28,8 +28,8 @@ func (s *staticResolver) RegistryByName(name string) *RegistryConfig {
 	return nil
 }
 
-func (s *staticResolver) RegistryByHost(host string) *RegistryConfig {
-	return &RegistryConfig{Registry: host, Name: host}
+func (s *staticResolver) RegistryForSource(ref *image.ImageReference) (*RegistryConfig, error) {
+	return &RegistryConfig{Registry: ref.Registry, Name: ref.Registry}, nil
 }
 
 func (s *staticResolver) SourcePolicy(upstreamHost string) SourcePolicy {
