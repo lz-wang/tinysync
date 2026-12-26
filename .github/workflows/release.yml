@@ -61,7 +61,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
-          go-version: "1.26.x"
+          go-version: "1.27.x"
           check-latest: true
 
       # 验证 1：Makefile 版本必须与 tag 一致，防止 checkout 的并不是
@@ -128,7 +128,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
-          go-version: "1.26.x"
+          go-version: "1.27.x"
           check-latest: true
 
       # Release 只做发布验证，不上传 Codecov：覆盖率属于持续集成
@@ -185,7 +185,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
-          go-version: "1.26.x"
+          go-version: "1.27.x"
           check-latest: true
 
       # 六平台 cross-build 验证"能编译"，三平台原生 Smoke 验证
@@ -235,7 +235,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
-          go-version: "1.26.x"
+          go-version: "1.27.x"
           check-latest: true
 
       # CGO_ENABLED=0 允许在单一 Ubuntu runner 一次性 cross-build

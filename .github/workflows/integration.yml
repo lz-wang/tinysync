@@ -49,7 +49,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
-          go-version: "1.26.x"
+          go-version: "1.27.x"
           check-latest: true
 
       # pull 重试以吸收瞬时限流；pgsty/silo:latest 为活维护的滚动 tag
@@ -117,7 +117,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
-          go-version: "1.26.x"
+          go-version: "1.27.x"
           check-latest: true
 
       # 真实 Samba（smbd-only variant）：真实 TCP + SMB2/3 negotiate +
@@ -201,7 +201,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
-          go-version: "1.26.x"
+          go-version: "1.27.x"
           check-latest: true
 
       # --- nginx：autoindex_format json（推荐形态）。Remote 契约测试
