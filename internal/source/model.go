@@ -31,7 +31,7 @@ const (
 // GitHubReleasePolicy 是 GitHub Release Source 的版本选择策略。
 type GitHubReleasePolicy string
 
-// 支持的版本选择策略。语义契约见 docs/design/github-release.md §2：
+// 支持的版本选择策略。
 // latest 遵循 GitHub 的 latest 端点选择规则（非 prerelease、非
 // draft），不假定其为发布时间最近或版本号最大；recent 按完整枚举
 // 后的 published_at 降序取前 N。
@@ -81,7 +81,7 @@ const (
 // SMBDefaultPort 是 SMB 的默认端口（445，Direct TCP）。
 const SMBDefaultPort = 445
 
-// HTTPListingMode 是 HTTP 文件源的目录索引表现形式（ADR 0009）。
+// HTTPListingMode 是 HTTP 文件源的目录索引表现形式。
 // nginx / Caddy / miniserve 不是独立 Source Type，只是同一 http 类型
 // 下的 listing profile；auto 按响应形态自动识别。
 type HTTPListingMode string
@@ -177,8 +177,8 @@ type S3Config struct {
 
 // SFTPConfig 是 SFTP Source 的非敏感配置。AuthMethod 显式声明认证
 // 方式；HostKeyFingerprint 可选，提供时必须为 SHA256:... 形式并用于
-// 严格校验；留空时跳过主机密钥校验。CredentialID 是凭据引用（ADR
-// 0005）：非空时 auth_method 必须为 private_key，且源自身不得再持有
+// 严格校验；留空时跳过主机密钥校验。CredentialID 引用凭据库中的私钥。
+// CredentialID 非空时 auth_method 必须为 private_key，且源自身不得再持有
 // 内联私钥 / 口令——引用与内联互斥，生效 secret 在远端客户端构造时
 // 从凭据库解析。
 type SFTPConfig struct {
@@ -220,7 +220,7 @@ type GitHubReleaseConfig struct {
 	VerifySHA256       GitHubSHA256Mode    `json:"verify_sha256"`
 }
 
-// HTTPConfig 是 HTTP 文件源的非敏感配置（ADR 0009）。BaseURL 即
+// HTTPConfig 是 HTTP 文件源的非敏感配置。BaseURL 即
 // Source 的 "/"（HTTP 文件服务的 URL path 是 namespace 的一部分，
 // 不设独立 remote_root）；canonical form 为补齐尾 / 的 clean
 // http(s) URL，禁止 userinfo / query / fragment。ListingMode 是

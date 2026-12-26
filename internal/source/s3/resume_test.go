@@ -233,8 +233,7 @@ func TestS3OpenFromPreconditionFailed(t *testing.T) {
 }
 
 // 快照无任何身份 validator（无 ETag 且无 ModifiedAt）：拒绝续传——
-// Content-Range 只能证明区间大小，same-size 替换会与旧 prefix 拼接
-// （fail-closed，ADR 0010）。
+// Content-Range 只能证明区间大小，同大小的新对象可能与旧文件前缀拼接。
 func TestS3OpenFromWithoutValidator(t *testing.T) {
 	r, content, _ := newRangeRemote(t, nil)
 	_, err := r.OpenFrom(context.Background(), "/data.bin", 4, source.Fingerprint{Size: int64(len(content))})

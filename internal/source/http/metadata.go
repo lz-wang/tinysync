@@ -110,7 +110,7 @@ func (r *requester) rangeMetadata(ctx context.Context, logical string) (fileMeta
 }
 
 // unsupportedExactSize 返回「无法产生可靠 Fingerprint」的 permanent
-// 错误（ADR 0009：HEAD 与 Range 都不可用时 ScanTree 整体失败）。
+// 错误（HEAD 与 Range 都不可用时 ScanTree 整体失败）。
 func unsupportedExactSize(logical, detail string) error {
 	return source.MarkPermanent(fmt.Errorf(
 		"cannot determine exact size of %q via HEAD or Range (%s); refusing to fingerprint with size 0", logical, detail))

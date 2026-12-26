@@ -14,15 +14,14 @@ import (
 const queueCapacity = 64
 
 // sendTimeout 是单段 I/O（配置读取或单个渠道发送）的独立超时预算
-// （ADR 0006：每个发送器单独超时，一个渠道耗尽预算不拖累另一个）。
+// （每个发送器单独超时，一个渠道耗尽预算不拖累另一个）。
 const sendTimeout = 10 * time.Second
 
 // Dispatcher 消费 job.RunCompletion：实现 job.RunCompletionHook，
 // OnRunCompleted 只 enqueue 立即返回；单 worker 逐条热读取配置并经
 // 已启用的渠道发送。worker 持有独立生命周期（不绑定应用主 ctx），
 // 由 Shutdown 排空回收——SIGTERM 到达时最后几个 run 的通知不会被
-// 主 ctx 的取消提前丢弃。不做 durable outbox：任务历史才是权威事实
-// （ADR 0006）。
+// 主 ctx 的取消提前丢弃。不做 durable outbox：任务历史才是权威事实。
 type Dispatcher struct {
 	service *Service
 	queue   chan job.RunCompletion

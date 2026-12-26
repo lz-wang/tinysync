@@ -92,7 +92,7 @@ func TestRunnerPublishesCompletionOnExecutorFailure(t *testing.T) {
 }
 
 // 终态落库失败不发布完成事件：数据库仍显示 running 时发出完成通知
-// 会造成两边事实不一致（ADR 0006）。
+// 会造成两边事实不一致。
 func TestRunnerDoesNotPublishWhenFinalizeFails(t *testing.T) {
 	env := newRunnerEnv(t)
 	hook := &captureHook{}

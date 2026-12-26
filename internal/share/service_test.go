@@ -132,7 +132,7 @@ func (e *serviceEnv) write(t *testing.T, rel, content string) {
 }
 
 // Create 完整校验链：文件 / 目录 / 本地根均放行并 canonical 落库；
-// unmanaged 文件同样放行（ADR-0002）。
+// unmanaged 文件同样放行。
 func TestCreateSharesFileDirectoryAndRoot(t *testing.T) {
 	env := newServiceEnv(t)
 	env.write(t, "photos/a.jpg", "jpeg")

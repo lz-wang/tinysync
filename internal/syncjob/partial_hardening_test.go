@@ -11,7 +11,7 @@ import (
 	"tinysync/internal/source"
 )
 
-// —— deterministic partial 的文件系统 hardening（ADR 0010）：可预测的
+// —— deterministic partial 的文件系统 hardening：可预测的
 // partial 路径在验证与打开之间存在被替换成 symlink 的竞争窗口，打开
 // 顺序必须保证任何截断 / 写入都发生在「句柄 = 刚验证的 regular
 // partial」确认之后。

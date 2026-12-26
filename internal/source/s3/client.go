@@ -377,7 +377,7 @@ func (r *remote) Open(ctx context.Context, logicalPath string) (io.ReadCloser, e
 	return out.Body, nil
 }
 
-// OpenFrom 实现 source.ResumableRemote（ADR 0010）。offset 为 0 时
+// OpenFrom 实现 source.ResumableRemote。offset 为 0 时
 // 走无 Range 的完整 GET（流的起点天然是 0，无需 206 证明）；offset
 // 大于 0 时 GetObject 携带 Range=bytes=N- 与 If-Match（快照有 ETag
 // 时），并严格校验 Content-Range：
@@ -389,7 +389,7 @@ func (r *remote) Open(ctx context.Context, logicalPath string) (io.ReadCloser, e
 //   - Content-Range 起点不等于请求 offset、或 total 与快照 Size 不
 //     一致 → ErrRemoteChanged，禁止 partial 拼接。
 //
-// 身份保护 fail-closed（ADR 0010）：快照既无 ETag 也无 ModifiedAt 时
+// 身份保护 fail-closed：快照既无 ETag 也无 ModifiedAt 时
 // 拒绝续传——Content-Range 只能证明区间大小，无法证明对象身份，
 // same-size 替换会与旧 prefix 拼接成静默内容错误。条件请求之外，
 // 所依赖的响应元数据必须存在（省略即无法证明条件请求生效 →

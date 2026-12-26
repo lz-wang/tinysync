@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// RunCompletion 是一轮运行终态成功落库后发布的完成事件快照（ADR 0006）。
+// RunCompletion 是一轮运行终态成功落库后发布的完成事件快照。
 // 事件自带 JobName 快照与领域结果，旁路消费者（完成通知）无需回读可能
 // 已经变更的 Job 配置。只有真实执行过的运行才产生事件：succeeded /
 // failed / canceled；skipped 是调度层未执行同步的记录，不属于「任务完成」。

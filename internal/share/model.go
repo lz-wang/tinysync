@@ -3,7 +3,7 @@
 // canonicalize 的本地绝对路径，与 Job 生命周期解耦；slug 全局唯一，
 // 自定义共享名称即 slug，未命名时系统生成随机 slug（name 为 NULL，
 // 展示回落 basename）；禁用 / 过期 / 目标缺失在公开侧一律按不存在
-// 处理（同形 404，见 CONTEXT.md 与 ADR-0002）。
+// 处理，返回相同的 404 响应。
 package share
 
 import (

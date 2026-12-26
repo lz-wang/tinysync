@@ -480,7 +480,7 @@ func TestLocalBrowserConfinement(t *testing.T) {
 // TestShareLifecycle：完整链 remote → sync → 本地文件 → create share →
 // GET /shared/<slug>/<file> 直链 → Range / HEAD；disable / expire /
 // Mirror delete → 404；名称冲突 409；traversal / symlink escape 拒绝；
-// unmanaged 文件同样可共享（ADR-0002）；重启后共享持久。
+// unmanaged 文件同样可共享；重启后共享持久。
 func TestShareLifecycle(t *testing.T) {
 	remote := newWebDAVFixture(t)
 	e := newBrowserEnv(t, remote)
@@ -549,7 +549,7 @@ func TestShareLifecycle(t *testing.T) {
 	w = e.doJSON(http.MethodPost, "/api/v1/shares",
 		`{"job_id":"`+e.job.ID+`","path":"/stranger.txt","enabled":true}`)
 	if w.Code != http.StatusCreated {
-		t.Errorf("unmanaged = %d, want 201（ADR-0002 放弃 managed 约束）", w.Code)
+		t.Errorf("share unmanaged file: status = %d, want 201", w.Code)
 	}
 	if err := os.Symlink(t.TempDir(), filepath.Join(e.localRoot, "escape-link")); err != nil {
 		t.Fatalf("symlink: %v", err)
@@ -722,7 +722,7 @@ func TestSharedDirBrowseLifecycle(t *testing.T) {
 	e.sync()
 
 	// 本地构造子目录、点文件与指向 root 外的 symlink——目录共享公开
-	// 的是整棵本地目录（ADR-0002），不依赖 managed；点文件与 symlink
+	// 的是整棵本地目录，不依赖 managed；点文件与 symlink
 	// 在公开侧必须不可见。
 	if err := os.MkdirAll(filepath.Join(e.localRoot, "docs", "sub"), 0o755); err != nil {
 		t.Fatalf("mkdir sub: %v", err)

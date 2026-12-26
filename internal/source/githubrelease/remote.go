@@ -306,7 +306,7 @@ func (r *remote) Open(ctx context.Context, p string) (io.ReadCloser, error) {
 	return nil, notFound(p)
 }
 
-// OpenFrom 实现 source.ResumableRemote（ADR 0010）：定位 Asset 后显式
+// OpenFrom 实现 source.ResumableRemote：定位 Asset 后显式
 // 比对 fingerprintOf(asset) 与 expected（asset ID / updated_at / digest
 // 任一漂移 → ErrRemoteChanged），再经 openAssetFrom 发 Range 请求
 // （穿过 302 至 CDN，Authorization 仍不泄漏）。offset=0 复用无 Range

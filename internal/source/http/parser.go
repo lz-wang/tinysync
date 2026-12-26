@@ -8,7 +8,7 @@ import (
 	"tinysync/internal/source"
 )
 
-// listingKind 标识目录索引的具体形态（ADR 0009：nginx / Caddy /
+// listingKind 标识目录索引的具体形态（nginx / Caddy /
 // miniserve 只是同一 http 类型下的 listing profile）。
 type listingKind int
 

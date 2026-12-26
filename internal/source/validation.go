@@ -234,7 +234,7 @@ func validateSFTPConfig(c SFTPConfig) error {
 	default:
 		return fmt.Errorf("%w: unsupported sftp auth_method %q", ErrInvalid, c.AuthMethod)
 	}
-	// 互斥不变量（ADR 0005）：凭据引用非空 ⟺ auth_method=private_key。
+	// 互斥不变量：凭据引用非空 ⟺ auth_method=private_key。
 	// 引用态下内联 secret 的互斥由 ValidateCredentials 在凭据组上校验。
 	switch {
 	case c.CredentialID != "" && c.AuthMethod != SFTPAuthPrivateKey:
@@ -328,7 +328,7 @@ func validateGitHubReleaseConfig(c GitHubReleaseConfig) error {
 	return nil
 }
 
-// validateHTTPConfig 校验 HTTP 文件源配置（ADR 0009 canonical form）：
+// validateHTTPConfig 校验 HTTP 文件源配置的规范格式：
 // scheme 限 http/https、host 必填、禁止 userinfo / query / fragment、
 // path 必须是 clean 绝对路径（dot segment 拒绝，不做静默清理）且不带
 // 经解码改变层级的非标准 percent-encoding（%2F / %5C）；listing_mode

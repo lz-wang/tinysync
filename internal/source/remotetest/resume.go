@@ -25,7 +25,7 @@ func resumeContent() []byte {
 	return buf
 }
 
-// RunResumeSuite 验证可选的 ResumableRemote 能力契约（ADR 0010）：
+// RunResumeSuite 验证可选的 ResumableRemote 能力契约：
 // offset 流的精确起点、EOF 语义、offset 边界、身份校验（含 same-size
 // 替换）与非法路径拒绝。Remote 未实现该能力时跳过（optional
 // capability，跳过不是失败）；各协议特有的 Range / If-Match 行为由

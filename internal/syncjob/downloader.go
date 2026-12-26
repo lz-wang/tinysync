@@ -26,7 +26,7 @@ const (
 )
 
 // tempPrefix 是 legacy 随机临时文件前缀（v0.16 之前的形态）。新传输
-// 一律使用 deterministic partial（partial.go，ADR 0010）；本前缀仅
+// 一律使用 deterministic partial（partial.go）；本前缀仅
 // 保留识别，供启动清理兼容删除历史遗留。
 const tempPrefix = ".tinysync-part-"
 
@@ -68,7 +68,7 @@ type fileHooks struct {
 
 // TransferSpec 是一次文件传输的全部输入。Downloader 接口从散参数
 // 收敛为结构：deterministic partial 命名需要 Job / Source 身份参与
-// target-id / remote-id（ADR 0010），RunID 不参与（同一文件多轮 run
+// target-id / remote-id，RunID 不参与（同一文件多轮 run
 // 共享断点）。
 type TransferSpec struct {
 	RunID       string
@@ -85,7 +85,7 @@ type TransferSpec struct {
 // Sync/Close → rename 替换目标。expected 指纹携带协议摘要
 // （Fingerprint.Checksum，如 GitHub 的 "sha256:<hex>"）时流式计算
 // 「已有 prefix + 新写入 suffix」的完整 SHA-256 并严格比较。断点
-// 续传语义（ADR 0010）：partial 长度即断点位置；远端支持
+// 续传语义：partial 长度即断点位置；远端支持
 // ResumableRemote 时从断点续传，不支持时截断全量重传（不算失败）；
 // 瞬时故障与取消保留 partial 供下次续传，确定性损坏（remote changed /
 // checksum / size mismatch）删除 partial。任何校验失败都不原子替换、
@@ -174,8 +174,8 @@ func (d *Downloader) download(ctx context.Context, spec TransferSpec, listener T
 		}
 	}
 
-	// checksum 校验器与增量 hash state 提升到 attempt 循环外（ADR
-	// 0010）：同一 invocation 内的重试复用内存 hash state，只有进程
+	// checksum 校验器与增量 hash state 提升到 attempt 循环外。
+	// 同一 invocation 内的重试复用内存 hash state，只有进程
 	// 重启才重新 hash partial prefix——100 GiB 文件重试时不再重复
 	// 读盘计算 SHA-256。attempt 内的截断（unsupported）与归零
 	//（corruption 删除）经 reset / alignTo(0) 与磁盘保持一致。
@@ -236,8 +236,8 @@ func (d *Downloader) download(ctx context.Context, spec TransferSpec, listener T
 // attempt 执行单次传输尝试。partial 长度即断点位置：远端支持
 // ResumableRemote 时统一走 OpenFrom（含 offset=0 的首次下载，协议
 // 单入口）；不支持（未实现能力或运行时返回 ErrResumeUnsupported）
-// 时截断遗留 partial、Open 全量重传。partial 的保留 / 废弃按
-// ADR 0010 分类：确定性损坏删除，瞬时故障与取消保留断点。
+// 时截断遗留 partial、Open 全量重传。确认断点文件损坏时删除它。
+// 遇到瞬时故障或取消时保留断点。
 func (d *Downloader) attempt(ctx context.Context, spec TransferSpec, target, partialPath string, ph *partialHasher, listener TransferListener) error {
 	// partial 可复用性检查（symlink / 超长废弃）并取断点位置。
 	offset, err := validatePartial(partialPath, spec.Expected.Size)
@@ -360,7 +360,7 @@ func (d *Downloader) appendAndVerify(spec TransferSpec, target, partialPath stri
 			"size mismatch for %s: got %d bytes, want %d", partialPath, total, spec.Expected.Size)))
 	}
 	// 摘要校验在字节数校验之后：任何一项不匹配都属确定性损坏，
-	// 删除 partial、不原子替换、不触碰已有目标文件（ADR 0010）。
+	// 删除 partial、不原子替换、不触碰已有目标文件。
 	if err := ph.verify(partialPath); err != nil {
 		return markCorruption(source.MarkPermanent(err))
 	}
@@ -451,7 +451,7 @@ func (d *Downloader) syncFile(f *os.File) error {
 	return f.Sync()
 }
 
-// partialHasher 维护断点文件的增量 SHA-256 状态（ADR 0010）：最终
+// partialHasher 维护断点文件的增量 SHA-256 状态：最终
 // 摘要必须覆盖「旧 prefix + 新 suffix」，hasher 已覆盖的字节数与
 // partial 实际长度恒同步——进程重启后从磁盘补喂缺口重建 state，
 // 同一 invocation 内的重试直接复用内存 state（只有重启才重新读盘）。
@@ -539,7 +539,7 @@ func (p *partialHasher) wrap(dst io.Writer) io.Writer {
 }
 
 // verifiedWriter 把每次成功写入 dst 的字节同步喂入摘要：Write(32 KiB)
-// 只实际落盘 12 KiB（ENOSPC 短写）时摘要只吃 12 KiB（ADR 0010）。
+// 只实际落盘 12 KiB（ENOSPC 短写）时摘要只吃 12 KiB。
 type verifiedWriter struct {
 	dst  io.Writer
 	feed func([]byte)

@@ -1,6 +1,6 @@
 // Package credential 承载凭据领域：模型、校验、持久化接口与应用服务。
 // Credential 是一条命名的 secret 记录，独立于任何单个同步源存在，
-// 可被多个源同时引用（ADR 0005）。领域对象不携带 secret 明文：
+// 可被多个源同时引用。领域对象不携带 secret 明文：
 // secret 只经 Secret 输入结构与 Repository 流转，从结构层避免 API
 // 与日志意外泄漏。本版本只实现 ssh_key 类型——私钥与其解密口令是
 // 不可分割的整体，随凭据存取；「引用与内联互斥」的约束由 Source

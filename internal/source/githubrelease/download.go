@@ -51,7 +51,7 @@ func (c *client) openAsset(ctx context.Context, assetID int64) (io.ReadCloser, e
 	return resp.Body, nil
 }
 
-// openAssetFrom 打开 Asset 的 Range 下载流（ADR 0010，offset > 0）：
+// openAssetFrom 打开 Asset 的 Range 下载流（offset > 0）：
 // Range 头由 Go 标准库穿过 302 重定向保持，重定向安全策略（仅 https、
 // host 白名单、跨 host 剥 Authorization）继续由 redirectPolicy 统一
 // 执行——Token 绝不泄漏给 CDN。响应严格校验：

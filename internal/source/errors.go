@@ -19,7 +19,7 @@ import (
 //（WebDAV 的 HTTP 状态、S3 的 API 错误码、SFTP 的 host key 等），
 // 上层（同步引擎 / downloader）只问 IsRetryable，不出现协议分支。
 
-// 断点续传契约哨兵（ADR 0010）：两者收敛语义严格不同——
+// 断点续传契约哨兵：两者收敛语义严格不同——
 // ErrResumeUnsupported 是能力缺失（截断 partial、完整重传、不算
 // 任务失败）；ErrRemoteChanged 是身份漂移（废弃 partial、本轮失败、
 // 下一 run 重新 scan 对齐）。

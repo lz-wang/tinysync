@@ -20,7 +20,7 @@ import (
 // resumeRelayServer 是支持 Range 的进程内 HTTP 文件服务（Caddy 形态
 // JSON 目录索引），并记录每次文件 GET 的 Range / If-Range 头与实际
 // 发送字节数；第一次文件 GET 可注入「发送 cutAfter 字节后主动断开
-// 连接」——断点续传可靠性 E2E 的核心装置（ADR 0010）。文件响应携带
+// 连接」——断点续传可靠性 E2E 的核心装置。文件响应携带
 // 常量 ETag 并实现 If-Range 语义（未命中回 200 全量）——身份断言与
 // 真实文件服务一致（Caddy JSON listing 无 etag 字段，快照 ETag 由
 // 测试注入，见各测试内注释）。
@@ -113,7 +113,7 @@ func (s *resumeRelayServer) serveListing(w http.ResponseWriter, r *http.Request)
 	_ = json.NewEncoder(w).Encode(entries)
 }
 
-// TestResumeReliabilityE2E 是断点续传的验收级 E2E（ADR 0010）：
+// TestResumeReliabilityE2E 是断点续传的验收级 E2E：
 // 8 MiB 文件第一次传输在 3 MiB 处被服务端主动断开，同一 Download
 // 的重试必须以 Range: bytes=3145728- 续传，服务端第二次只发送约
 // 5 MiB——这证明断点续传真的发生，而不只是「最终文件正确」。

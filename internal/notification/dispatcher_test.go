@@ -268,7 +268,7 @@ func (s *ctxBlockSender) Send(ctx context.Context, message Message) error {
 
 // 每渠道独立超时：Pushover 把自己的预算全部耗尽（阻塞到自身 ctx
 // 超时）后，Email 仍必须拿到接近完整的独立预算——一个渠道故障不能
-// 拖累另一个渠道（ADR 0006 契约）。该用例锁定回归：共享单一 10s
+// 拖累另一个渠道。该用例锁定回归：共享单一 10s
 // ctx 时 Email 的剩余预算会趋近于零。
 func TestDispatcherChannelsHaveIndependentTimeouts(t *testing.T) {
 	const budget = 400 * time.Millisecond

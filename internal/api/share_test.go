@@ -92,7 +92,7 @@ func TestShareCRUD(t *testing.T) {
 	}
 
 	// 目录共享与未命名（随机 slug）共享均可创建；unmanaged 文件同样
-	// 放行（ADR-0002：共享不做 managed 过滤）。
+	// 放行（共享不做 managed 过滤）。
 	w = doJSON(t, env.router, http.MethodPost, base,
 		`{"job_id":"`+env.jobID+`","path":"/synced","enabled":true}`)
 	if w.Code != http.StatusCreated {

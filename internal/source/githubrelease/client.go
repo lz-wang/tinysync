@@ -1,7 +1,6 @@
 // Package githubrelease 实现 GitHub Release 的 source.Remote adapter：
 // 把一个仓库的 Releases 转换为统一的只读远端目录树，交给现有同步
-// 引擎执行扫描、过滤、下载与校验。设计契约见 docs/design/github-release.md：
-// 版本选择、路径编码、指纹与删除语义均在该文档冻结。
+// 引擎执行扫描、过滤、下载与校验。
 //
 // adapter 内部分层：client 统一负责 HTTP、Link 分页、错误分类与
 // ETag 条件请求缓存；releases / assets 负责版本与制品发现；remote /
@@ -129,7 +128,7 @@ func newHTTPClient(originHost string) *http.Client {
 	}
 }
 
-// redirectPolicy 是重定向安全策略（契约见设计文档 §7）：
+// redirectPolicy 执行以下重定向安全检查。
 //   - 仅允许 https（GitHub CDN 不提供 http，拒绝降级）；
 //   - 目标 host 必须是起始 host 或以 github.com / githubusercontent.com
 //     结尾（DNS label 边界匹配），拒绝意外下载目标；

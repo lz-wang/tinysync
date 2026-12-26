@@ -365,7 +365,7 @@ func TestStatFileMetadataFallbacks(t *testing.T) {
 	}
 }
 
-// HTTP 状态分类矩阵（ADR 0009）：4xx permanent（408/429 除外）、
+// HTTP 状态分类矩阵：4xx permanent（408/429 除外）、
 // 5xx transient。
 func TestClassifyResponseError(t *testing.T) {
 	cases := []struct {

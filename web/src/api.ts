@@ -98,7 +98,7 @@ export interface GitHubReleaseConfig {
     verify_sha256: GitHubSHA256Mode
 }
 
-// HTTPListingMode 是 HTTP 文件源的目录索引表现形式（ADR 0009）：
+// HTTPListingMode 是 HTTP 文件源的目录索引表现形式：
 // nginx / Caddy / miniserve 只是 profile 差异，不是 Source 类型。
 export type HTTPListingMode = 'auto' | 'nginx' | 'caddy' | 'miniserve'
 
@@ -411,7 +411,7 @@ export function inspectSource(input: InspectSourceInput): Promise<InspectSourceR
     return requestJSON<InspectSourceResponse>('POST', '/api/v1/sources/inspect', input)
 }
 
-// ===== 凭据库（ADR 0005）=====
+// ===== 凭据库=====
 
 // CredentialResponse 是凭据的 API 表示：公钥指纹与口令状态回显，
 // secret 永不出现在任何响应中。

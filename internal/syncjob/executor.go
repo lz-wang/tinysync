@@ -145,7 +145,7 @@ func (e *FileExecutor) AfterUpdate(ctx context.Context, before, after job.Job) {
 // AfterDelete 实现 job.ChangeAwareExecutor：managed metadata 经 FK
 // CASCADE 清理，真实本地文件不受影响；LocalRoot 随删除退出配置面，
 // 其下的断点文件将成为永不回收的孤儿（partialRetention 不覆盖
-// mapping 变更孤儿，见 ADR 0010），提交后立即回收。
+// mapping 变更孤儿），提交后立即回收。
 func (e *FileExecutor) AfterDelete(ctx context.Context, j job.Job) {
 	cfg, err := ParseFileConfig(j.Config)
 	if err != nil {

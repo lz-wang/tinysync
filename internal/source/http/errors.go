@@ -12,7 +12,7 @@ import (
 	"tinysync/internal/source"
 )
 
-// 远端错误分类（ADR 0009）：协议错误判断只在 adapter boundary 内完成，
+// 远端错误分类：协议错误判断只在 adapter boundary 内完成，
 // 上层只问 source.IsRetryable，不出现 HTTP 分支。
 //
 //	400 / 401 / 403 / 404 / 409 / 410 → permanent

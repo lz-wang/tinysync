@@ -175,7 +175,7 @@ func TestDownloadVerifiesZeroSize(t *testing.T) {
 }
 
 // 传输中途失败：已存在的旧目标保持原内容；已写入的断点前缀保留
-// （ADR 0010：瞬时故障不删 partial，下次从断点续传）。
+// （瞬时故障不删 partial，下次从断点续传）。
 func TestDownloadPreservesTargetOnMidTransferFailure(t *testing.T) {
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(root, "docs"), 0o755); err != nil {

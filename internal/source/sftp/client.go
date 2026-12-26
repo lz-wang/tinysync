@@ -468,7 +468,7 @@ func (r *remote) Open(ctx context.Context, logicalPath string) (io.ReadCloser, e
 	return newCtxFile(ctx, f, func() { r.teardownSession(c) }), nil
 }
 
-// OpenFrom 实现 source.ResumableRemote（ADR 0010）：打开后以
+// OpenFrom 实现 source.ResumableRemote：打开后以
 // *sftp.File 自身的 Stat 验证指纹（Handle 级元数据，无需再发 Lstat，
 // 缩小 TOCTOU 窗口），Seek 到精确 offset 后返回。ctx 取消经连接代际
 // 拆除中断阻塞中的读取，语义与 Open 一致。

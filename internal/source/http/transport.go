@@ -10,7 +10,7 @@ import (
 	"tinysync/internal/source"
 )
 
-// maxRedirects 是允许的最大重定向跳数。redirect 收敛策略（ADR 0009）：
+// maxRedirects 是允许的最大重定向跳数。redirect 收敛策略：
 // same-origin only（scheme + host[:port] 全等，https→http 因此被拒）、
 // 最终 path 仍须位于 BaseURL 子树——Basic / Bearer credential 绝不被
 // 重定向到其它服务器。

@@ -10,7 +10,7 @@ import (
 )
 
 // CleanupTransferTemps 清理进程 crash 遗留与过期的传输中间文件，
-// 区分两代格式（ADR 0010）：
+// 区分两代格式：
 //
 //   - legacy `.tinysync-part-<12 hex>`：随机后缀不可恢复，启动即删；
 //   - `.tinysync-part-v1-*` 断点文件：保留供断点续传，仅删除超过

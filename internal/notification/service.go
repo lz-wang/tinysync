@@ -35,7 +35,7 @@ func (s *Service) Settings(ctx context.Context) (Settings, error) {
 // PatchInput 是配置的部分更新输入。nil 指针 / nil 切片一律「保留现有
 // 值」；secret 字段（Token / UserKey / Password）额外支持 Clear*
 // 删除——空字符串不承担「清除」语义，避免一个值同时解释为保留与
-// 删除（ADR 0006 三态契约）。
+// 删除。
 type PatchInput struct {
 	Pushover *PushoverPatch
 	Email    *EmailPatch

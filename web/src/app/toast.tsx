@@ -42,8 +42,7 @@ interface ToastState {
 //（MUI 出厂默认是左下角，见 providers.tsx），调用点不再重复。
 const autoHideDuration = 5000
 
-// ToastProvider 挂载全局唯一的 Snackbar，替代此前各页面自建的
-// Snackbar 与内联可关闭 Alert；背景与取舍见 docs/adr/0003-unified-web-toast.md。
+// ToastProvider 挂载全局唯一的 Snackbar。各页面通过 useToast 显示操作反馈。
 export function ToastProvider({ children }: { children: ReactNode }) {
     const [toast, setToast] = useState<ToastState | null>(null)
     const keyRef = useRef(0)

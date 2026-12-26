@@ -12,7 +12,7 @@ import (
 	"tinysync/internal/notification"
 )
 
-// registerNotificationRoutes 注册通知配置端点（ADR 0006）。通知配置是
+// registerNotificationRoutes 注册通知配置端点。通知配置是
 // 管理面资源：读取与写入都要求 admin——渠道参数与 secret 状态属于
 // 敏感管理信息，read / run scope token 一律不可见。svc 为 nil 时跳过
 // 注册（依赖缺失时由未知路径 404 兜底）。

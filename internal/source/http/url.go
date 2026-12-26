@@ -1,4 +1,4 @@
-// Package http 实现 source 的 HTTP Web Server 只读 Remote（ADR 0009）：
+// Package http 实现 source 的 HTTP Web Server 只读 Remote：
 // 以 nginx autoindex / Caddy file_server browse / miniserve 这类 HTTP
 // 目录索引为同步源。三种 Web Server 的差异只停留在 listing parser /
 // detector 一层，transport / 认证 / 重定向 / URL confinement / metadata

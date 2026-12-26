@@ -118,7 +118,7 @@ func Run(ctx context.Context, cfg *config.Config, webFS fs.FS) error {
 	sources := source.NewService(sourceRepo, remotes)
 
 	// 装配凭据域：SQLite 仓库 + 应用服务。引用回显复用 Source 仓库
-	// （引用关系存放在 source config 的 credential_id 字段，ADR 0005）；
+	// （引用关系存放在 source config 的 credential_id 字段）；
 	// 删除守卫由凭据仓储在同一事务内判定。Source 服务经 resolver
 	// 校验引用存在性并在构造远端客户端时解析引用 secret。
 	credentials := credential.NewService(credentialsqlite.New(db))
@@ -153,7 +153,7 @@ func Run(ctx context.Context, cfg *config.Config, webFS fs.FS) error {
 	// crash 遗留的传输中间文件清理：此刻 Runner / Scheduler 尚未
 	// 启动、没有任何 active transfer，清理是安全的。legacy 随机
 	// 临时文件立即删除；v1 断点文件保留供断点续传，仅回收超过
-	// retention 的孤儿（ADR 0010）。清理是尽力而为：枚举或删除失败
+	// retention 的孤儿。清理是尽力而为：枚举或删除失败
 	// 只记录告警，不阻断启动（失败的传输本身由 pending metadata
 	// 机制在下一轮继续收敛）。
 	if roots, lerr := fileExec.LocalRoots(context.Background()); lerr != nil {
@@ -164,7 +164,7 @@ func Run(ctx context.Context, cfg *config.Config, webFS fs.FS) error {
 		logging.Infof("transfer_temp_files_removed=%d", removed)
 	}
 
-	// 装配通知域（ADR 0006）：配置每次通知时从 SQLite 热读取（WebUI
+	// 装配通知域：配置每次通知时从 SQLite 热读取（WebUI
 	// 保存即生效）；Runner 终态落库后经 CompletionHook 把完成事件投递
 	// 到内存队列，单 worker 异步经 Pushover / SMTP 发送——通知是旁路
 	// 副作用，任何失败只记日志，不改变 run 结果。
@@ -180,7 +180,7 @@ func Run(ctx context.Context, cfg *config.Config, webFS fs.FS) error {
 	localFiles := browser.NewLocalService(fileExec, managedRepo)
 
 	// 装配共享策略：canonical local path 校验依赖 file 任务的本地根
-	//（目标可为文件/目录/本地根，不做 managed 过滤——ADR-0002），
+	//（目标可为文件/目录/本地根，不做 managed 过滤），
 	// 公开 serving 与 CRUD 共用同一服务层。
 	shares := share.NewService(sharesqlite.NewRepository(db), fileExec)
 

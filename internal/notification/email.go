@@ -39,7 +39,7 @@ type smtpDialer interface {
 // realDialer 是生产拨号实现。
 type realDialer struct{}
 
-// Dial 实现 smtpDialer：按 Security 选路（ADR 0006：none → net.Dial，
+// Dial 实现 smtpDialer：按 Security 选路（none → net.Dial，
 // starttls → net.Dial + 发送路径升级，tls → tls.Dial）。net/smtp 的
 // StartTLS / Auth / Mail / Rcpt / Data / Quit 全是同步调用，不会因
 // 传入的 ctx 超时自动中断——因此把 ctx 的 deadline 落到连接上，使

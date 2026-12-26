@@ -15,7 +15,7 @@ import (
 const pushoverEndpoint = "https://api.pushover.net/1/messages.json"
 
 // pushoverHTTPTimeout 是单次 Pushover 请求的兜底超时；调用方还会为
-// 发送器包裹独立 context 超时（ADR 0006：每个发送器单独超时）。
+// 每个发送器设置独立的 context 超时。
 const pushoverHTTPTimeout = 10 * time.Second
 
 // Pushover 官方长度上限（UTF-8 字符计）。

@@ -12,7 +12,7 @@ import (
 )
 
 // Message 是一个渠道无关的通知：标题 + 纯文本正文。Pushover 与邮件
-// 共用同一 formatter 产出，保证两个渠道的统计口径永远一致（ADR 0006）。
+// 共用同一 formatter 产出，保证两个渠道的统计口径永远一致。
 type Message struct {
 	Title string
 	Body  string

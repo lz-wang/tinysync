@@ -15,7 +15,7 @@ import (
 	"tinysync/internal/source"
 )
 
-// partialPrefix 是断点文件（partial file）的文件名前缀（ADR 0010）。
+// partialPrefix 是断点文件（partial file）的文件名前缀。
 // 完整形态：partialPrefix + <target-id> + "-" + <remote-id>，两段 id
 // 均为 16 字节 SHA-256 的 hex 编码（32 字符）。与 legacy 随机临时文件
 // （tempPrefix + 12 hex）以 "v1-" 段区分：命名确定性使同一文件同一

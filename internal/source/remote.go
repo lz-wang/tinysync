@@ -145,7 +145,7 @@ type DirectoryCreator interface {
 }
 
 // ResumableRemote 是 Remote 可选的断点续传能力：从精确 byte offset
-// 开始读取远端对象（契约与安全不变量见 ADR 0010）。同步引擎经
+// 开始读取远端对象。同步引擎经
 // optional type assert 使用——HTTP / WebDAV 是否支持 Range 是服务器
 // 运行时能力，不能按 Source 类型静态判断，因此不设 SupportsResume
 // 之类的声明式接口；未实现或运行时不可用时自动退化为完整下载。
@@ -166,7 +166,7 @@ type ResumableRemote interface {
 	OpenFrom(ctx context.Context, path string, offset int64, expected Fingerprint) (io.ReadCloser, error)
 }
 
-// CheckResumeOffset 校验 OpenFrom 的 offset 边界契约（ADR 0010）：
+// CheckResumeOffset 校验 OpenFrom 的 offset 边界契约：
 //
 //   - offset < 0   → ErrInvalid（非法输入）；
 //   - offset > size → ErrRemoteChanged（远端已缩小，partial 前缀

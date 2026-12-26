@@ -41,7 +41,7 @@ type JobLookup interface {
 // 共用的业务入口。local_path 只能经 Create 的校验链产生（Job +
 // LocalRoot 内逻辑路径 → 存在 / 普通文件或目录 / 非 symlink →
 // canonical 绝对路径），API 无法借共享浏览任意主机文件。目录共享
-// 不做 managed 过滤（ADR-0002：共享目录即整棵公开）。
+// 不做 managed 过滤（共享目录即整棵公开）。
 type Service struct {
 	repo Repository
 	jobs JobLookup

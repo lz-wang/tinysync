@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 )
 
-// detectListing 按响应形态识别 listing profile（ADR 0009）：不依赖
+// detectListing 按响应形态识别 listing profile：不依赖
 // Server header（reverse proxy / CDN / 隐藏版本都会让它失效），JSON
 // 按字段集区分（is_dir + is_symlink + mod_time → caddy；type + mtime
 // → nginx），HTML 按结构标记区分（miniserve row class / nginx

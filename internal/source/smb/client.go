@@ -363,8 +363,8 @@ func (r *remote) Open(ctx context.Context, logicalPath string) (io.ReadCloser, e
 }
 
 // resumableSMBFile 是断点续传要求的句柄能力面：生产 *smb2.File 同时
-// 实现 Read / Seek / Stat（handle 级元数据，ADR 0010 的
-// Open → Stat → SameFingerprint → Seek 顺序）；能力不足的实现
+// 实现 Read / Seek / Stat（句柄级元数据）。续传顺序为
+// Open → Stat → SameFingerprint → Seek；能力不足的实现
 // （测试 fake）在 OpenFrom 边界降级 ErrResumeUnsupported。
 type resumableSMBFile interface {
 	io.ReadCloser
@@ -372,7 +372,7 @@ type resumableSMBFile interface {
 	Stat() (os.FileInfo, error)
 }
 
-// OpenFrom 实现 source.ResumableRemote（ADR 0010）。conn.open 的返回
+// OpenFrom 实现 source.ResumableRemote。conn.open 的返回
 // 保持 io.ReadCloser（现有 fake 无需改造成 SMB 类型）：生产 *smb2.File
 // 实现 io.Seeker 与 Stat；身份校验用打开句柄自身的 Stat 与 expected
 // 指纹比对——Lstat → Open 之间存在 A 被替换成同 size B 的 TOCTOU

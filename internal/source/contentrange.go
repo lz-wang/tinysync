@@ -10,7 +10,7 @@ import (
 // 首尾与单位后的空白。返回区间起点 start 与完整资源大小 total。
 // 解析失败（含 416 响应的 "bytes */total" unsatisfied-range 形态与
 // 越界区间）返回 ok=false——调用方按「无法证明流起点」处理，绝不
-// 把未经验证的区间交给断点拼接（ADR 0010）。
+// 把未经验证的区间交给断点拼接。
 func ParseContentRange(v string) (start, total int64, ok bool) {
 	v = strings.TrimSpace(v)
 	rest, found := strings.CutPrefix(v, "bytes")
@@ -49,7 +49,7 @@ func ParseContentRange(v string) (start, total int64, ok bool) {
 // Last-Modified 默认是 weak validator——HTTP-date 只有秒精度，同一秒
 // 内的 same-size 替换与未变更无法区分。因此这里只接受 strong ETag，
 // 其余情况（含仅有 Last-Modified）返回空串，调用方拒绝续传并降级
-// 完整下载（ADR 0010：无法证明 remote identity 时宁可完整重传）。
+// 完整下载（无法证明 remote identity 时宁可完整重传）。
 // 供 HTTP 与 WebDAV 的 ResumableRemote 实现共用。
 func IfRangeValue(expected Fingerprint) string {
 	if expected.ETag != "" && !strings.HasPrefix(expected.ETag, "W/") &&

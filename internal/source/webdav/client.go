@@ -227,7 +227,7 @@ func (r *remote) Open(ctx context.Context, path string) (io.ReadCloser, error) {
 	return rc, nil
 }
 
-// OpenFrom 实现 source.ResumableRemote（ADR 0010）。go-webdav 未暴露
+// OpenFrom 实现 source.ResumableRemote。go-webdav 未暴露
 // Range 参数，offset>0 时经保留的 webdav.HTTPClient（认证与 transport
 // 安全边界与 Open 共用）直接发 GET，携带 Range: bytes=N- 与
 // If-Range——fail-closed：快照没有 strong ETag 时拒绝续传（206 无法

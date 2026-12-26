@@ -174,7 +174,7 @@ func TestHTTPOpenFromNotFound(t *testing.T) {
 
 // 只有 Last-Modified 的快照（无 strong ETag）在同一秒发生 same-size
 // 替换：HTTP-date 是 RFC 9110 weak validator，秒精度内两次写入无法
-// 区分——绝不凭日期续传，拒绝续传降级完整下载（ADR 0010 fail-closed）。
+// 区分——绝不凭日期续传，拒绝续传降级完整下载。
 func TestHTTPOpenFromRefusesLastModifiedOnlySameSecondReplacement(t *testing.T) {
 	c, f := resumeFixture(t, nil)
 	contentA := strings.Repeat("A", 100)

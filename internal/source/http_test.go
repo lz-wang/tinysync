@@ -80,7 +80,7 @@ func TestConfigNormalizedHTTP(t *testing.T) {
 	}
 }
 
-// validateHTTPConfig 覆盖 ADR 0009 canonical form 表：scheme / host /
+// validateHTTPConfig 覆盖 URL 规范格式检查：scheme / host /
 // userinfo / query / fragment / percent-encoded separator / clean path /
 // 枚举取值 / basic 的 username 必填 / 非负 file_limit。
 func TestValidateHTTPConfig(t *testing.T) {

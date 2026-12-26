@@ -71,7 +71,7 @@ func TestFSFailureOpenPartial(t *testing.T) {
 }
 
 // 写入中途 ENOSPC：目标完好、确定性失败不重试；已写入前缀保留为
-// 断点（ADR 0010：本地磁盘满不删 partial，扩容后下一轮从断点续传）。
+// 断点（本地磁盘满不删 partial，扩容后下一轮从断点续传）。
 func TestFSFailureENOSPCMidWrite(t *testing.T) {
 	root, target := seededTarget(t)
 	remote := fsRemote("content-that-exceeds-the-budget")

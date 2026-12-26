@@ -100,8 +100,7 @@ type Runner struct {
 	TransferTimeout time.Duration
 
 	// CompletionHook 是运行终态成功落库后的旁路消费者（完成通知等）。
-	// nil 表示不发布；实现必须立即返回，任何下游耗时不得拖住终态收口
-	//（ADR 0006）。
+	// nil 表示不发布；实现必须立即返回，任何下游耗时不得拖住终态收口。
 	CompletionHook RunCompletionHook
 
 	mu           sync.Mutex
@@ -436,8 +435,8 @@ func (r *Runner) finalize(ctx context.Context, run *activeRun, j Job, result []b
 	}
 	r.pruneHistory(persistCtx)
 	// 完成事件只在终态成功落库后发布：落库失败时数据库仍显示
-	// running，此刻发出完成通知会造成两边事实不一致——宁可漏发
-	//（ADR 0006）。事件自带 JobName 快照，消费者无需回读可能已变更
+	// running，此刻发出完成通知会造成两边事实不一致——宁可漏发。
+	// 事件自带 JobName 快照，消费者无需回读可能已变更
 	// 的任务配置。失败明细（R31）是事件的旁路负载：查询失败只记日志，
 	// 不影响已落库的终态与事件本身的发布。
 	if finalizeErr != nil || r.CompletionHook == nil {

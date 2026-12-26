@@ -2,7 +2,7 @@
 // 独立 HTTP 请求（listing / HEAD / GET），Close 只释放空闲连接。
 // listing profile 的确定：显式 mode 按配置约束响应形态；auto 在首个
 // 成功 listing 上探测并缓存（同一服务器的形态一致）。Caddy
-// file_limit 完整性检查在 listing 边界 fail-closed（ADR 0009）。
+// file_limit 完整性检查在 listing 边界 fail-closed。
 package http
 
 import (
@@ -149,7 +149,7 @@ func (c *Client) Open(ctx context.Context, logicalPath string) (io.ReadCloser, e
 	return resp.Body, nil
 }
 
-// OpenFrom 实现 source.ResumableRemote（ADR 0010）。offset=0 走无
+// OpenFrom 实现 source.ResumableRemote。offset=0 走无
 // Range 的 GET（起点天然 0）；offset>0 携带 Range: bytes=N- 与
 // If-Range——fail-closed：快照没有 strong ETag 时拒绝续传（206 无法
 // 证明对象身份；Last-Modified 是 RFC 9110 weak validator，秒精度内
@@ -188,7 +188,7 @@ func (c *Client) OpenFrom(ctx context.Context, logicalPath string, offset int64,
 		return nil, err
 	}
 	req.Header.Set("Range", fmt.Sprintf("bytes=%d-", offset))
-	// 身份保护 fail-closed（ADR 0010）：206 + Content-Range 只能证明
+	// 身份保护 fail-closed：206 + Content-Range 只能证明
 	//「这是该 URL 当前对象的 N..EOF」，无法证明「这是生成 partial 时
 	// 那个对象的 N..EOF」。没有 strong ETag 可供 If-Range 断言时，
 	// same-size 替换的远端对象会与旧 prefix 拼接成静默内容错误——
@@ -224,7 +224,7 @@ func (c *Client) OpenFrom(ctx context.Context, logicalPath string, offset int64,
 		return resp.Body, nil
 	case http.StatusOK:
 		// 排空并关闭 body（连接复用）后 Stat 复核，分辨「对象变了」
-		// 与「服务器不支持 Range」（ADR 0010）。
+		// 与「服务器不支持 Range」。
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 		_ = resp.Body.Close()
 		fi, err := c.Stat(ctx, logicalPath)

@@ -567,7 +567,7 @@ const (
 
 // runProgressFileDTO 是一个在途文件的实时进度（字节计数由前端换算
 // 百分比与显示文本，后端只输出原始计数）。resume_from 为本次 attempt
-// 的断点起点（ADR 0010）：0（全新传输）省略。
+// 的断点起点：0（全新传输）省略。
 type runProgressFileDTO struct {
 	Target     string `json:"target"`
 	Action     string `json:"action"`

@@ -6,8 +6,8 @@ import (
 	"strings"
 )
 
-// ChecksumSHA256Prefix 是 Fingerprint.Checksum 携带内容摘要的算法前缀
-// 分隔符（"sha256:<64 hex>"，契约见 docs/design/github-release.md §4/§5）。
+// ChecksumSHA256Prefix 是 Fingerprint.Checksum 中 SHA-256 摘要的前缀。
+// 完整格式为 "sha256:<64 hex>"。
 const ChecksumSHA256Prefix = "sha256:"
 
 // ParseChecksum 解析 Fingerprint.Checksum 携带的协议摘要：sha256 形式

@@ -95,7 +95,7 @@ func (r *Remote) Open(ctx context.Context, logical string) (io.ReadCloser, error
 	return &contextFile{ctx: ctx, f: f}, nil
 }
 
-// OpenFrom 实现 source.ResumableRemote（ADR 0010）：以打开后 handle
+// OpenFrom 实现 source.ResumableRemote：以打开后 handle
 // 自身的 Stat 验证指纹（尽可能缩小 resolve→open 之间的 TOCTOU 窗口），
 // Seek 到精确 offset 后返回——读取的第一个字节就是 offset。
 func (r *Remote) OpenFrom(ctx context.Context, logical string, offset int64, expected source.Fingerprint) (io.ReadCloser, error) {

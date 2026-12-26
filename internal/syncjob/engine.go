@@ -252,7 +252,7 @@ func Run(ctx context.Context, opts RunOptions) (RunStats, error) {
 	var jobs []transferJob
 
 	// skipReservedNamespace 处理落在内部断点文件命名空间的远端条目
-	//（.tinysync-part-v1-<hex>-<hex>，ADR 0010 保留）：这类条目一旦
+	//（.tinysync-part-v1-<hex>-<hex>）：这类条目一旦
 	// 同步落地，会被启动期 orphan GC 当作内部 partial 回收（超过
 	// retention 后删除）。命名空间被实现保留，计划即拒绝；记 skipped
 	// 明细，永不静默。
