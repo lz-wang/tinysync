@@ -6,7 +6,6 @@ import FolderOutlined from '@mui/icons-material/FolderOutlined'
 import GitHub from '@mui/icons-material/GitHub'
 import LanguageOutlined from '@mui/icons-material/LanguageOutlined'
 import LanOutlined from '@mui/icons-material/LanOutlined'
-
 import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined'
 import StorageOutlined from '@mui/icons-material/StorageOutlined'
 import TerminalOutlined from '@mui/icons-material/TerminalOutlined'
@@ -39,6 +38,7 @@ import {
 } from '@mui/material'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link as RouterLink, useSearchParams } from 'react-router-dom'
+
 import {
     deleteSource,
     type GitHubReleaseConfig,

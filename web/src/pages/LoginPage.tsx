@@ -2,6 +2,7 @@ import SyncRoundedIcon from '@mui/icons-material/SyncRounded'
 import { Alert, Box, Button, Card, CardContent, TextField, Typography } from '@mui/material'
 import { type FormEvent, useState } from 'react'
 import { Navigate } from 'react-router-dom'
+
 import { usePageTitle } from '../app/usePageTitle'
 import { useAuth } from '../features/auth/AuthProvider'
 

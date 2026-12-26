@@ -14,6 +14,7 @@ import {
     Typography,
 } from '@mui/material'
 import { type FormEvent, useEffect, useState } from 'react'
+
 import type { APITokenScope, CreateAPITokenInput } from '../../api'
 
 // scopeOptions 是可选 scope 及说明；admin 蕴含 read + run。

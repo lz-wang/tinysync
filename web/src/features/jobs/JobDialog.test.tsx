@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
 import type { RegistryResponse } from '../../api'
 import { createJob, listRegistries, updateJob } from '../../api'
 import { ToastProvider } from '../../app/toast'

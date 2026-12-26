@@ -1,5 +1,6 @@
 import { Alert, Box, Button, Dialog, DialogContent, DialogTitle, Typography } from '@mui/material'
 import { useEffect, useState } from 'react'
+
 import { copyText } from '../../app/clipboard'
 
 interface RawTokenDialogProps {

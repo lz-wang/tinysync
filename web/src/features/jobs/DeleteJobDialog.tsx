@@ -8,6 +8,7 @@ import {
     Typography,
 } from '@mui/material'
 import { useEffect, useState } from 'react'
+
 import { deleteJob, type JobResponse } from '../../api'
 
 interface DeleteJobDialogProps {

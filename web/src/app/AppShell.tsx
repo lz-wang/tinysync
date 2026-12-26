@@ -29,6 +29,7 @@ import {
 } from '@mui/material'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
+
 import { useAuth } from '../features/auth/AuthProvider'
 import { type ThemePreference, useColorMode } from './providers'
 

@@ -32,6 +32,7 @@ import {
     useMediaQuery,
 } from '@mui/material'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+
 import type { FileEntry } from '../../api'
 import { copyText } from '../../app/clipboard'
 import { useToast } from '../../app/toast'

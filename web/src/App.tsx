@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
+
 import AppShell from './app/AppShell'
 import { AuthProvider } from './features/auth/AuthProvider'
 import RequireAuth from './features/auth/RequireAuth'
@@ -10,8 +11,8 @@ import LoginPage from './pages/LoginPage'
 import OverviewPage from './pages/OverviewPage'
 import RunDetailPage from './pages/RunDetailPage'
 import SettingsPage from './pages/SettingsPage'
-import SourcesPage from './pages/SourcesPage'
 import SharedBrowsePage from './pages/shared/SharedBrowsePage'
+import SourcesPage from './pages/SourcesPage'
 
 // App 定义前端路由：/login 与 /shared/:slug（公开浏览页）独立于
 // 应用骨架与登录守卫，其余路由经 RequireAuth；服务端对 /shared/:slug

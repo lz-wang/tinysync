@@ -1,5 +1,6 @@
 import { Alert, CircularProgress, Stack } from '@mui/material'
 import { useCallback, useEffect, useState } from 'react'
+
 import {
     type EmailSettingsPatch,
     fetchNotificationSettings,

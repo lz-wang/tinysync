@@ -17,6 +17,7 @@ import {
 } from '@mui/material'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+
 import {
     type FileEntry,
     fetchVersion,
@@ -31,10 +32,7 @@ import { formatBytes } from '../../features/history/shared'
 export default function SharedBrowsePage() {
     const { slug = '', '*': routePath = '' } = useParams()
     const navigate = useNavigate()
-    const path = useMemo(
-        () => `/${routePath.split('/').filter(Boolean).join('/')}`,
-        [routePath],
-    )
+    const path = useMemo(() => `/${routePath.split('/').filter(Boolean).join('/')}`, [routePath])
     const [entries, setEntries] = useState<FileEntry[]>([])
     const [loading, setLoading] = useState(false)
     const [error, setError] = useState<string | null>(null)

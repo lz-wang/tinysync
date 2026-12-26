@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Navigate } from 'react-router-dom'
+
 import { AuthGate, useAuth } from './AuthProvider'
 
 // RequireAuth 是受保护路由的守卫：会话探测中显示占位，未认证

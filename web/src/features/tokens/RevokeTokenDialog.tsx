@@ -8,6 +8,7 @@ import {
     Typography,
 } from '@mui/material'
 import { useEffect, useState } from 'react'
+
 import type { APITokenResponse } from '../../api'
 
 interface RevokeTokenDialogProps {

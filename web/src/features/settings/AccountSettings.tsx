@@ -16,6 +16,7 @@ import {
     Typography,
 } from '@mui/material'
 import { type ChangeEvent, useState } from 'react'
+
 import { updateProfile } from '../../api'
 import { useToast } from '../../app/toast'
 import { useAuth } from '../auth/AuthProvider'

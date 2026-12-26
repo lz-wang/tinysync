@@ -3,6 +3,7 @@ import NotificationsOutlinedIcon from '@mui/icons-material/NotificationsOutlined
 import ShareOutlinedIcon from '@mui/icons-material/ShareOutlined'
 import { Stack, Tab, Tabs } from '@mui/material'
 import { useLocation, useNavigate } from 'react-router-dom'
+
 import { usePageTitle } from '../app/usePageTitle'
 import AccountSettings from '../features/settings/AccountSettings'
 import NotificationSettings from '../features/settings/NotificationSettings'

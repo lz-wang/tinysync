@@ -14,6 +14,7 @@ import {
     Typography,
 } from '@mui/material'
 import { useEffect, useState } from 'react'
+
 import type { EmailSettingsPatch, EmailSettingsResponse, NotificationSecurity } from '../../api'
 import SecretField from '../sources/SecretField'
 

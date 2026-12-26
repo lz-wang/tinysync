@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
 import type { NotificationSettingsResponse } from '../../api'
 import { fetchNotificationSettings, testNotification, updateNotificationSettings } from '../../api'
 import { ToastProvider } from '../../app/toast'

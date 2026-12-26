@@ -16,6 +16,7 @@ import {
     Typography,
 } from '@mui/material'
 import { useCallback, useEffect, useState } from 'react'
+
 import { deleteRegistry, listRegistries, type RegistryKind, type RegistryResponse } from '../../api'
 import { ConfirmDialog } from '../../app/ConfirmDialog'
 import { useToast } from '../../app/toast'

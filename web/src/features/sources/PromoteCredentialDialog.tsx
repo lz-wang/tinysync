@@ -10,6 +10,7 @@ import {
     Typography,
 } from '@mui/material'
 import { useEffect, useState } from 'react'
+
 import { promoteSourceCredential, type SourceResponse } from '../../api'
 
 interface PromoteCredentialDialogProps {

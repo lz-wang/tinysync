@@ -7,11 +7,6 @@
     "trailingComma": "all",
     "arrowParens": "avoid",
     "sortPackageJson": false,
-    "ignorePatterns": [
-        "dist/**",
-        "pnpm-lock.yaml",
-        "coverage/**",
-        "fallback/**"
-    ],
+    "ignorePatterns": ["dist/**", "pnpm-lock.yaml", "coverage/**", "fallback/**"],
     "sortImports": {}
 }
