@@ -20,7 +20,7 @@ make build
 | 前端构建或嵌入资源 | 追加 `make build` 验证 Web UI 嵌入 |
 | 启动、版本或打包 | 追加[构建与发布](release.md)中的启动检查或平台构建 |
 
-定位问题可单跑 `make web-check`、`make test`（Go）、`make web-lint`、`make web-typecheck` 或 `make web-test`。修复后重跑完整检查。不要放宽规则或跳过测试。无法完成时说明阻塞和未验证范围。组件测试不覆盖真实浏览器操作。
+定位问题可单跑 `make web-check`、`make test`（Go）、`make web-lint`、`make web-typecheck` 或 `make web-test`。跨仓库标准入口 `make go-check`、`make go-test`、`make go-build` 分别对应 Go 侧静态检查（`make check` 的 Go 部分）、Go 测试和无 Web 依赖的编译检查。修复后重跑完整检查。不要放宽规则或跳过测试。无法完成时说明阻塞和未验证范围。组件测试不覆盖真实浏览器操作。
 
 ## 实现约定
 

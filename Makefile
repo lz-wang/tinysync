@@ -6,7 +6,8 @@
 
 .PHONY: \
 	build build-all build-os package-os dist \
-	test coverage check format setup clean version help ci integration integration-smb hardening benchmark \
+	test coverage check format go-check go-test go-build \
+	setup clean version help ci integration integration-smb hardening benchmark \
 	benchmark-record benchmark-compare _install-benchstat \
 	web-install web-ci-install web-check web-lint web-typecheck web-test web-build web-format \
 	_build-platform _package-platform _check-platform \
@@ -20,7 +21,8 @@ COVERAGE_DIR := coverage
 BACKEND_COVERAGE := $(COVERAGE_DIR)/backend.out
 BACKEND_COVERAGE_HTML := $(COVERAGE_DIR)/backend.html
 
-GO := go
+GO ?= go
+GO_PACKAGES ?= ./...
 # 全工程硬约束：禁止 CGO。所有 Go 编译/分析命令必须经过 $(GOENV)，
 # 保证误引入 cgo 依赖（如 mattn/go-sqlite3）在 make test 阶段即暴露，
 # 而不是等 cross-build 才发现。
@@ -361,11 +363,17 @@ benchmark-compare: _install-benchstat
 _install-benchstat:
 	@$(GO) install golang.org/x/perf/cmd/benchstat@$(BENCHSTAT_VERSION)
 
+## Standard Go-side checks shared across repos (project-standards go.mk):
+## import format diff, go mod tidy/verify and go vet. The full gate with
+## Web checks and tests remains `make check`.
+go-check: _check-go-format _check-go-mod
+	@$(GOENV) $(GO) vet $(GO_PACKAGES)
+
 ## Run read-only static checks and tests.
 ## web-test 纳入 check：Vitest 用例（deep-link、组件状态一致性）与
 ## Go 测试同一道 CI 门禁，避免只靠人工 pnpm test 才发现回归。
-check: _check-go-format _check-go-mod
-	@$(GOENV) $(GO) vet ./...
+## Go 部分（格式、mod、vet）复用 go-check，执行顺序与历史一致。
+check: go-check
 	@$(MAKE) --no-print-directory web-check
 	@$(MAKE) --no-print-directory web-test
 	@$(MAKE) --no-print-directory test
@@ -382,6 +390,15 @@ _check-go-format:
 _check-go-mod:
 	@$(GO) mod tidy -diff
 	@$(GO) mod verify
+
+## Standard Go test entry (alias of `make test`).
+go-test: test
+
+## Standard compile check of all Go packages: no webui tag, no Node
+## dependency (embeds the fallback page). Web UI release builds stay on
+## `make build` / `make build-os`.
+go-build:
+	@$(GOENV) $(GO) build $(GO_PACKAGES)
 
 ## Format Go and Web sources.
 format:
@@ -467,6 +484,9 @@ help:
 	@echo "Quality:"
 	@echo "  make format         Format Go and Web sources"
 	@echo "  make check          Static checks and tests"
+	@echo "  make go-check       Go-side checks of make check (format, mod tidy/verify, vet)"
+	@echo "  make go-test        Standard Go test entry (alias of make test)"
+	@echo "  make go-build       Compile-check all Go packages (no webui tag, no Node)"
 	@echo "  make test           Run Go tests"
 	@echo "  make coverage       Generate coverage (coverage/backend.*)"
 	@echo "  make ci             Deterministic install + all checks"
