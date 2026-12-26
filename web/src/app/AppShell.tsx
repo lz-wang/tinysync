@@ -32,8 +32,8 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../features/auth/AuthProvider'
 import { type ThemePreference, useColorMode } from './providers'
 
-const expandedWidth = 240
-const collapsedWidth = 72
+const expandedWidth = 216
+const collapsedWidth = 64
 const sidebarIconColumnWidth = 48
 const collapseKey = 'tinysync-sidebar-collapsed'
 // items 是一级导航（计划 §6 的七项目标，设置固定在侧栏底部）：凭据与
@@ -107,18 +107,18 @@ function Navigation({
     return (
         <List
             component="div"
-            sx={{ display: 'flex', flexDirection: 'column', flex: 1, px: 1.5, py: 1.5, gap: 0.5 }}
+            sx={{ display: 'flex', flexDirection: 'column', flex: 1, px: 1, py: 1.5, gap: 0.5 }}
         >
             <Box
                 ref={pill}
                 aria-hidden
                 sx={{
                     position: 'absolute',
-                    left: 12,
-                    right: 12,
+                    left: 8,
+                    right: 8,
                     height: 48,
-                    borderRadius: 24,
-                    bgcolor: theme.palette.mode === 'dark' ? '#294569' : '#d8e7ff',
+                    borderRadius: 10,
+                    bgcolor: theme.palette.mode === 'dark' ? '#1e3763' : '#d8e7ff',
                     pointerEvents: 'none',
                 }}
             />
@@ -133,7 +133,7 @@ function Navigation({
                             onClick={() => go(item.to)}
                             sx={{
                                 flex: '0 0 48px',
-                                borderRadius: 24,
+                                borderRadius: 10,
                                 mt: item.to === '/settings' ? 'auto' : 0,
                                 px: 0,
                                 overflow: 'hidden',
@@ -227,7 +227,7 @@ export default function AppShell() {
         const compact = permanent && collapsed
         return (
             <Box sx={{ minHeight: '100%', display: 'flex', flexDirection: 'column' }}>
-                <Toolbar disableGutters sx={{ minHeight: 64, flexShrink: 0 }}>
+                <Toolbar disableGutters sx={{ minHeight: '60px !important', flexShrink: 0 }}>
                     <Box sx={{ width: collapsedWidth, display: 'grid', placeItems: 'center' }}>
                         {permanent ? (
                             <Tooltip title={compact ? '展开侧边栏' : '折叠侧边栏'}>
@@ -245,6 +245,11 @@ export default function AppShell() {
                     </Box>
                     {!compact && (
                         <Typography variant="h6" sx={{ fontWeight: 700, letterSpacing: '-.03em' }}>
+                            {permanent && (
+                                <SyncOutlinedIcon
+                                    sx={{ mr: 1, verticalAlign: 'middle', color: 'primary.main' }}
+                                />
+                            )}
                             TinySync
                         </Typography>
                     )}
@@ -267,7 +272,7 @@ export default function AppShell() {
                     bgcolor: 'background.default',
                 }}
             >
-                <Toolbar>
+                <Toolbar sx={{ minHeight: '60px !important' }}>
                     <IconButton
                         aria-label="打开导航"
                         onClick={() => setMobileOpen(true)}
@@ -315,6 +320,8 @@ export default function AppShell() {
                     sx={{
                         display: { xs: 'none', md: 'block' },
                         '& .MuiDrawer-paper': {
+                            bgcolor: theme =>
+                                theme.palette.mode === 'dark' ? '#101827' : 'background.paper',
                             width,
                             boxSizing: 'border-box',
                             overflowX: 'hidden',
@@ -324,7 +331,7 @@ export default function AppShell() {
                     {sidebar(true)}
                 </Drawer>
             </Box>
-            <Box component="main" sx={{ flexGrow: 1, minWidth: 0, pt: 8, overflowX: 'clip' }}>
+            <Box component="main" sx={{ flexGrow: 1, minWidth: 0, pt: '60px', overflowX: 'clip' }}>
                 <Box ref={content} sx={{ maxWidth: 1440, mx: 'auto', p: { xs: 2, md: 3 } }}>
                     <Outlet />
                 </Box>

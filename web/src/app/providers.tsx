@@ -43,40 +43,71 @@ export function Providers({ children }: { children: ReactNode }) {
             createTheme({
                 motion: { reducedMotion: 'system' },
                 palette: {
-                    divider: mode === 'dark' ? '#334153' : '#dce3ee',
+                    divider: mode === 'dark' ? '#29374c' : '#dce3ee',
                     text:
                         mode === 'dark'
-                            ? { primary: '#e6edf8', secondary: '#b1bfd2' }
+                            ? { primary: '#f0f4fa', secondary: '#9caec5' }
                             : { primary: '#19273d', secondary: '#52637a' },
                     mode,
-                    primary: { main: mode === 'dark' ? '#a6c8ff' : '#215dc1' },
+                    primary: { main: mode === 'dark' ? '#92b7ff' : '#215dc1' },
+                    ...(mode === 'dark'
+                        ? {
+                              success: { main: '#4ade80' },
+                              error: { main: '#f87171' },
+                              info: { main: '#38bdf8' },
+                              warning: { main: '#fbbf24' },
+                              action: { hover: '#1e2b40' },
+                          }
+                        : {}),
                     background:
                         mode === 'dark'
-                            ? { default: '#10151e', paper: '#1a2230' }
+                            ? { default: '#0b1120', paper: '#151f30' }
                             : { default: '#f3f6fc', paper: '#ffffff' },
                 },
-                shape: { borderRadius: 10 },
+                shape: { borderRadius: 8 },
                 typography: {
+                    h6: { fontSize: '1.375rem', fontWeight: 600 },
                     button: { textTransform: 'none', fontWeight: 600 },
                     subtitle2: { fontWeight: 600 },
                     fontFamily:
                         'ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
                 },
                 components: {
+                    MuiTablePagination: {
+                        defaultProps: {
+                            labelDisplayedRows: ({ from, to, count }) =>
+                                `${from}–${to} / 共 ${count} 条`,
+                            labelRowsPerPage: '每页',
+                            getItemAriaLabel: type =>
+                                ({
+                                    first: '首页',
+                                    last: '末页',
+                                    next: '下一页',
+                                    previous: '上一页',
+                                })[type],
+                        },
+                    },
                     MuiButton: {
                         defaultProps: { disableElevation: true },
                         styleOverrides: {
-                            root: { borderRadius: 24 },
+                            root: { borderRadius: 8 },
+                            contained: {
+                                '&.MuiButton-colorPrimary:not(.Mui-disabled)': {
+                                    backgroundColor: mode === 'dark' ? '#3866ce' : '#215dc1',
+                                    color: '#fff',
+                                    '&:hover': { backgroundColor: '#2852b2' },
+                                },
+                            },
                             sizeMedium: { minHeight: 40 },
                         },
                     },
-                    MuiCard: { styleOverrides: { root: { borderRadius: 20 } } },
-                    MuiDialog: { styleOverrides: { paper: { borderRadius: 24 } } },
-                    MuiMenu: { styleOverrides: { paper: { borderRadius: 16 } } },
+                    MuiCard: { styleOverrides: { root: { borderRadius: 12 } } },
+                    MuiDialog: { styleOverrides: { paper: { borderRadius: 12 } } },
+                    MuiMenu: { styleOverrides: { paper: { borderRadius: 10 } } },
                     MuiTableCell: {
                         styleOverrides: {
                             head: {
-                                backgroundColor: mode === 'dark' ? '#232f40' : '#eaf0fa',
+                                backgroundColor: mode === 'dark' ? '#1d2a40' : '#eaf0fa',
                                 fontWeight: 600,
                             },
                         },
