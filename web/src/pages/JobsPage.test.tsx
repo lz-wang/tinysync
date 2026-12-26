@@ -201,3 +201,13 @@ describe('JobsPage 文件浏览入口', () => {
         expect(params.get('path')).toBe('/')
     })
 })
+
+it('失败项显示重试入口，停用后禁止运行', async () => {
+    mocked.listJobs.mockResolvedValue([{ ...job, enabled: false }])
+    mocked.fetchJobStatus.mockResolvedValue(statusFor('failed', 'run-f'))
+    renderPage()
+    expect(await screen.findByText('失败')).toBeTruthy()
+    expect(screen.getByLabelText('重试 任务一').hasAttribute('disabled')).toBe(true)
+    fireEvent.click(screen.getByLabelText('更多操作 任务一'))
+    expect(await screen.findByText('编辑')).toBeTruthy()
+})

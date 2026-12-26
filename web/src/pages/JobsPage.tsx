@@ -2,21 +2,26 @@ import AddOutlinedIcon from '@mui/icons-material/AddOutlined'
 import BoltIcon from '@mui/icons-material/Bolt'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
+import FolderOutlined from '@mui/icons-material/FolderOutlined'
+import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined'
+import MoreHoriz from '@mui/icons-material/MoreHoriz'
+import PlayArrowOutlined from '@mui/icons-material/PlayArrowOutlined'
 import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined'
 import StopCircleOutlinedIcon from '@mui/icons-material/StopCircleOutlined'
 import {
     Box,
     Button,
     Checkbox,
-    Chip,
     CircularProgress,
     Dialog,
     DialogActions,
     DialogContent,
     DialogTitle,
+    Drawer,
     IconButton,
     InputAdornment,
     LinearProgress,
+    Menu,
     MenuItem,
     Paper,
     Stack,
@@ -31,6 +36,7 @@ import {
     TextField,
     Tooltip,
     Typography,
+    useMediaQuery,
 } from '@mui/material'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link as RouterLink } from 'react-router-dom'
@@ -51,7 +57,7 @@ import {
 import { useToast } from '../app/toast'
 import { usePageTitle } from '../app/usePageTitle'
 import { localFilesPath } from '../features/files/routes'
-import { formatDateTime } from '../features/history/shared'
+import { formatDateTime, RunRecordChip } from '../features/history/shared'
 import DeleteJobDialog from '../features/jobs/DeleteJobDialog'
 import JobDialog from '../features/jobs/JobDialog'
 
@@ -195,13 +201,7 @@ export default function JobsPage() {
         }
     }
     return (
-        <Stack
-            spacing={2}
-            sx={{
-                height: { xs: 'calc(100dvh - 96px)', md: 'calc(100dvh - 112px)' },
-                minHeight: 420,
-            }}
-        >
+        <Stack spacing={2}>
             {jobs === null && loadError === null ? (
                 <CircularProgress size={24} />
             ) : jobs !== null ? (
@@ -301,6 +301,36 @@ function JobTable({
     onDelete: (job: JobResponse) => void
     onBatchDelete: (jobs: JobResponse[]) => void
 }) {
+    const compact = useMediaQuery('(max-width: 1150px)')
+    const [filters, setFilters] = useState(false)
+    const [actions, setActions] = useState<{ anchor: HTMLElement; id: string } | null>(null)
+    const active = jobs.find(j => j.id === actions?.id)
+    const locked = active && runStates[active.id]?.state === 'running'
+    const options = active && (
+        <>
+            <MenuItem
+                disabled={locked}
+                onClick={() => {
+                    setActions(null)
+                    onEdit(active)
+                }}
+            >
+                <EditOutlinedIcon sx={{ mr: 1 }} />
+                编辑
+            </MenuItem>
+            <MenuItem
+                disabled={locked}
+                sx={{ color: 'error.main' }}
+                onClick={() => {
+                    setActions(null)
+                    onDelete(active)
+                }}
+            >
+                <DeleteOutlineIcon sx={{ mr: 1 }} />
+                删除
+            </MenuItem>
+        </>
+    )
     const [selected, setSelected] = useState<string[]>([])
     const [query, setQuery] = useState('')
     const [sourceFilter, setSourceFilter] = useState('all')
@@ -392,14 +422,117 @@ function JobTable({
     )
     return (
         <Stack spacing={2} sx={{ flex: 1, minHeight: 0 }}>
-            <Stack
-                direction={{ xs: 'column', md: 'row' }}
-                spacing={1}
-                sx={{ alignItems: { md: 'center' } }}
+            <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5 }}>
+                <TextField
+                    sx={{ flex: compact ? 1 : undefined, minWidth: 0 }}
+                    size="small"
+                    placeholder="搜索任务或同步源"
+                    value={query}
+                    onChange={event => {
+                        setQuery(event.target.value)
+                        setPage(0)
+                    }}
+                    slotProps={{
+                        input: {
+                            startAdornment: (
+                                <InputAdornment position="start">
+                                    <SearchOutlinedIcon fontSize="small" />
+                                </InputAdornment>
+                            ),
+                        },
+                    }}
+                />
+                {compact && (
+                    <Button
+                        aria-expanded={filters}
+                        variant="outlined"
+                        onClick={() => setFilters(!filters)}
+                    >
+                        筛选{sourceFilter !== 'all' || statusFilter !== 'all' ? ' •' : ''}
+                    </Button>
+                )}
+                {(!compact || filters) && (
+                    <>
+                        <TextField
+                            select
+                            size="small"
+                            label="同步源"
+                            value={sourceFilter}
+                            onChange={event => {
+                                setSourceFilter(event.target.value)
+                                setPage(0)
+                            }}
+                            sx={{ minWidth: 130 }}
+                        >
+                            <MenuItem value="all">全部同步源</MenuItem>
+                            {sources.map(source => (
+                                <MenuItem key={source.id} value={source.id}>
+                                    {source.name}
+                                </MenuItem>
+                            ))}
+                        </TextField>
+                        <TextField
+                            select
+                            size="small"
+                            label="结果"
+                            value={statusFilter}
+                            onChange={event => {
+                                setStatusFilter(event.target.value)
+                                setPage(0)
+                            }}
+                            sx={{ minWidth: 110 }}
+                        >
+                            <MenuItem value="all">全部结果</MenuItem>
+                            <MenuItem value="idle">未运行</MenuItem>
+                            <MenuItem value="running">运行中</MenuItem>
+                            <MenuItem value="succeeded">成功</MenuItem>
+                            <MenuItem value="failed">失败</MenuItem>
+                            <MenuItem value="skipped">已跳过</MenuItem>
+                            <MenuItem value="canceled">已取消</MenuItem>
+                        </TextField>
+                        {compact && (
+                            <TextField
+                                select
+                                size="small"
+                                label="排序"
+                                value={sort.field}
+                                onChange={e => toggleSort(e.target.value as SortField)}
+                            >
+                                {Object.entries({
+                                    name: '名称',
+                                    source: '来源',
+                                    enabled: '状态',
+                                    lastRun: '最近运行',
+                                    nextRun: '下次运行',
+                                }).map(([key, label]) => (
+                                    <MenuItem key={key} value={key}>
+                                        {label}
+                                    </MenuItem>
+                                ))}
+                            </TextField>
+                        )}
+                        {compact && (
+                            <Button onClick={() => toggleSort(sort.field)}>
+                                {sort.direction === 'asc' ? '升序 ↑' : '降序 ↓'}
+                            </Button>
+                        )}
+                    </>
+                )}
+                {!compact && <Box sx={{ flexGrow: 1 }} />}
+                {!compact && (
+                    <Button variant="contained" startIcon={<AddOutlinedIcon />} onClick={onAdd}>
+                        添加任务
+                    </Button>
+                )}
+            </Box>
+            <Box
+                sx={{
+                    display: chosen.length ? 'flex' : 'none',
+                    alignItems: 'center',
+                    gap: 1,
+                    flexWrap: 'wrap',
+                }}
             >
-                <Button variant="contained" startIcon={<AddOutlinedIcon />} onClick={onAdd}>
-                    添加任务
-                </Button>
                 {chosen.length > 0 && (
                     <>
                         <Typography variant="body2">已选 {chosen.length} 项</Typography>
@@ -426,67 +559,10 @@ function JobTable({
                         </Button>
                     </>
                 )}
-                <Box sx={{ flexGrow: 1 }} />
-                <TextField
-                    size="small"
-                    placeholder="搜索任务或同步源"
-                    value={query}
-                    onChange={event => {
-                        setQuery(event.target.value)
-                        setPage(0)
-                    }}
-                    slotProps={{
-                        input: {
-                            startAdornment: (
-                                <InputAdornment position="start">
-                                    <SearchOutlinedIcon fontSize="small" />
-                                </InputAdornment>
-                            ),
-                        },
-                    }}
-                />
-                <TextField
-                    select
-                    size="small"
-                    label="同步源"
-                    value={sourceFilter}
-                    onChange={event => {
-                        setSourceFilter(event.target.value)
-                        setPage(0)
-                    }}
-                    sx={{ minWidth: 130 }}
-                >
-                    <MenuItem value="all">全部同步源</MenuItem>
-                    {sources.map(source => (
-                        <MenuItem key={source.id} value={source.id}>
-                            {source.name}
-                        </MenuItem>
-                    ))}
-                </TextField>
-                <TextField
-                    select
-                    size="small"
-                    label="结果"
-                    value={statusFilter}
-                    onChange={event => {
-                        setStatusFilter(event.target.value)
-                        setPage(0)
-                    }}
-                    sx={{ minWidth: 110 }}
-                >
-                    <MenuItem value="all">全部结果</MenuItem>
-                    <MenuItem value="idle">未运行</MenuItem>
-                    <MenuItem value="running">运行中</MenuItem>
-                    <MenuItem value="succeeded">成功</MenuItem>
-                    <MenuItem value="failed">失败</MenuItem>
-                    <MenuItem value="skipped">已跳过</MenuItem>
-                    <MenuItem value="canceled">已取消</MenuItem>
-                </TextField>
-            </Stack>
+            </Box>
             <Paper
                 variant="outlined"
                 sx={{
-                    flex: 1,
                     width: '100%',
                     minWidth: 0,
                     minHeight: 0,
@@ -504,12 +580,57 @@ function JobTable({
                         borderTopRightRadius: 'inherit',
                     }}
                 >
-                    <Table size="small" sx={{ minWidth: 920 }}>
+                    <Table
+                        size="small"
+                        sx={
+                            compact
+                                ? {
+                                      display: 'block',
+                                      '& thead, & tbody': { display: 'block' },
+                                      '& thead tr': {
+                                          display: 'flex',
+                                          alignItems: 'center',
+                                          bgcolor: 'action.hover',
+                                      },
+                                      '& th': { border: 0 },
+                                      '& th:nth-of-type(n+3)': { display: 'none' },
+                                      '& tbody tr': {
+                                          display: 'grid',
+                                          gridTemplateColumns: '36px minmax(0,1fr) auto',
+                                          alignItems: 'center',
+                                          py: 1,
+                                          borderBottom: 1,
+                                          borderColor: 'divider',
+                                      },
+                                      '& td': { border: 0, p: 0.5, minWidth: 0 },
+                                      '& td:nth-of-type(5), & td:nth-of-type(6)': {
+                                          gridColumn: '2 / -1',
+                                      },
+                                      '& td:nth-of-type(3)': { gridColumn: 2 },
+                                      '& td:nth-of-type(4)': {
+                                          gridColumn: 3,
+                                          gridRow: 2,
+                                          textAlign: 'right',
+                                          pr: 2,
+                                      },
+                                      '& td:nth-of-type(7)': { gridColumn: 3, gridRow: 1 },
+                                      '& td[colspan]': { gridColumn: '1/-1' },
+                                  }
+                                : {
+                                      '& td': { py: 1.25, px: 1.5 },
+                                      '& td:first-of-type': { px: 0.5 },
+                                      tableLayout: 'fixed',
+                                      '& th:nth-of-type(4)': { width: 92 },
+                                      '& th:last-child': { width: 142 },
+                                  }
+                        }
+                    >
                         <TableHead>
                             <TableRow>
                                 <TableCell padding="checkbox">
                                     <Checkbox
                                         size="small"
+                                        slotProps={{ input: { 'aria-label': '全选本页' } }}
                                         checked={allVisible}
                                         indeterminate={someVisible && !allVisible}
                                         onChange={event =>
@@ -530,9 +651,9 @@ function JobTable({
                                     />
                                 </TableCell>
                                 <TableCell>{header('名称', 'name')}</TableCell>
-                                <TableCell>类型</TableCell>
-                                <TableCell>{header('数据源 / 目标', 'source')}</TableCell>
-                                <TableCell>模式</TableCell>
+
+                                <TableCell>{header('同步源 → 目标', 'source')}</TableCell>
+
                                 <TableCell>{header('状态', 'enabled')}</TableCell>
                                 <TableCell>{header('最近运行', 'lastRun')}</TableCell>
                                 <TableCell>{header('下次运行', 'nextRun')}</TableCell>
@@ -552,6 +673,9 @@ function JobTable({
                                         <TableCell padding="checkbox">
                                             <Checkbox
                                                 size="small"
+                                                slotProps={{
+                                                    input: { 'aria-label': `选择 ${job.name}` },
+                                                }}
                                                 checked={selected.includes(job.id)}
                                                 onChange={event =>
                                                     setSelected(prev =>
@@ -562,63 +686,83 @@ function JobTable({
                                                 }
                                             />
                                         </TableCell>
-                                        <TableCell>
-                                            <Typography
-                                                component={RouterLink}
-                                                to={localFilesPath(job.id)}
-                                                variant="body2"
-                                                sx={{
-                                                    fontWeight: 500,
-                                                    color: 'primary.main',
-                                                    textDecoration: 'none',
-                                                    '&:hover': { textDecoration: 'underline' },
-                                                }}
+                                        <TableCell sx={{ overflowWrap: 'anywhere' }}>
+                                            <Stack
+                                                direction="row"
+                                                spacing={1}
+                                                sx={{ alignItems: 'center' }}
                                             >
-                                                {job.name}
+                                                {!compact &&
+                                                    (job.kind === 'oci' ? (
+                                                        <Inventory2Outlined color="primary" />
+                                                    ) : (
+                                                        <FolderOutlined color="primary" />
+                                                    ))}
+                                                <Box>
+                                                    {isFileJobConfig(job.config) ? (
+                                                        <Typography
+                                                            component={RouterLink}
+                                                            to={localFilesPath(job.id)}
+                                                            variant="body2"
+                                                            sx={{
+                                                                fontWeight: 600,
+                                                                color: 'text.primary',
+                                                                textDecoration: 'none',
+                                                                '&:hover': {
+                                                                    color: 'primary.main',
+                                                                },
+                                                            }}
+                                                        >
+                                                            {job.name}
+                                                        </Typography>
+                                                    ) : (
+                                                        <Typography
+                                                            component={RouterLink}
+                                                            to="/images"
+                                                            variant="body2"
+                                                            sx={{ color: 'primary.main' }}
+                                                        >
+                                                            {job.name}
+                                                        </Typography>
+                                                    )}
+                                                    <Typography
+                                                        sx={{ display: 'block' }}
+                                                        variant="caption"
+                                                        color="text.secondary"
+                                                    >
+                                                        {isFileJobConfig(job.config)
+                                                            ? '文件 · ' +
+                                                              (job.config.mode === 'copy'
+                                                                  ? '复制'
+                                                                  : '镜像')
+                                                            : 'OCI 镜像'}
+                                                    </Typography>
+                                                </Box>
+                                            </Stack>
+                                        </TableCell>
+                                        <TableCell sx={{ overflowWrap: 'anywhere' }}>
+                                            {isFileJobConfig(job.config)
+                                                ? sourceName(job.config.source_id)
+                                                : `${job.config.src_images.length} 个镜像`}
+                                            <Typography
+                                                sx={{ display: 'block' }}
+                                                variant="caption"
+                                                color="text.secondary"
+                                            >
+                                                →{' '}
+                                                {isFileJobConfig(job.config)
+                                                    ? job.config.local_root
+                                                    : targetSummary(job)}
                                             </Typography>
                                         </TableCell>
                                         <TableCell>
-                                            <Chip
-                                                label={job.kind === 'oci' ? 'OCI' : '文件'}
-                                                color={job.kind === 'oci' ? 'secondary' : 'default'}
-                                                size="small"
-                                                variant="outlined"
-                                            />
-                                        </TableCell>
-                                        <TableCell>{targetSummary(job)}</TableCell>
-                                        <TableCell>
-                                            {isFileJobConfig(job.config) ? (
-                                                <Chip
-                                                    label={
-                                                        job.config.mode === 'mirror'
-                                                            ? '镜像'
-                                                            : '复制'
-                                                    }
-                                                    color={
-                                                        job.config.mode === 'mirror'
-                                                            ? 'warning'
-                                                            : 'default'
-                                                    }
-                                                    size="small"
-                                                />
-                                            ) : (
-                                                <Typography variant="body2" color="text.secondary">
-                                                    {job.config.platforms.length > 0
-                                                        ? `${job.config.platforms.length} 个平台`
-                                                        : '全平台'}
-                                                </Typography>
-                                            )}
-                                        </TableCell>
-                                        <TableCell>
-                                            <Chip
-                                                label={job.enabled ? '已启用' : '已停用'}
-                                                color={job.enabled ? 'success' : 'default'}
-                                                size="small"
-                                            />
+                                            <Typography variant="caption" color="text.secondary">
+                                                {job.enabled ? '已启用' : '已停用'}
+                                            </Typography>
                                         </TableCell>
                                         <TableCell>
                                             <Box>
-                                                <LastRunTime status={state} />
+                                                <LastRunTime job={job} status={state} />
                                                 {running && runProgress[job.id] !== undefined && (
                                                     <RunningProgress
                                                         progress={runProgress[job.id]}
@@ -628,66 +772,58 @@ function JobTable({
                                         </TableCell>
                                         <TableCell>
                                             <Typography variant="body2" color="text.secondary">
+                                                {compact ? '下次运行 · ' : ''}
                                                 {formatDateTime(state?.next_run_at)}
                                             </Typography>
                                         </TableCell>
                                         <TableCell align="center">
                                             <Stack
                                                 direction="row"
-                                                spacing={0.25}
-                                                sx={{ justifyContent: 'center' }}
+                                                sx={{
+                                                    alignItems: 'center',
+                                                    justifyContent: 'center',
+                                                }}
                                             >
-                                                {running ? (
-                                                    <Tooltip title="停止运行">
-                                                        <IconButton
-                                                            size="small"
-                                                            color="error"
-                                                            aria-label={`停止 ${job.name}`}
-                                                            onClick={() => onStop(job)}
-                                                        >
-                                                            <StopCircleOutlinedIcon fontSize="small" />
-                                                        </IconButton>
-                                                    </Tooltip>
-                                                ) : (
-                                                    <Tooltip title="立即运行">
-                                                        <span>
-                                                            <IconButton
-                                                                size="small"
-                                                                color="primary"
-                                                                aria-label={`运行 ${job.name}`}
-                                                                disabled={!job.enabled}
-                                                                onClick={() => onRun(job)}
-                                                            >
-                                                                <BoltIcon fontSize="small" />
-                                                            </IconButton>
-                                                        </span>
-                                                    </Tooltip>
-                                                )}
-                                                <Tooltip title="编辑">
-                                                    <span>
-                                                        <IconButton
-                                                            size="small"
-                                                            aria-label={`编辑 ${job.name}`}
-                                                            disabled={running}
-                                                            onClick={() => onEdit(job)}
-                                                        >
-                                                            <EditOutlinedIcon fontSize="small" />
-                                                        </IconButton>
-                                                    </span>
-                                                </Tooltip>
-                                                <Tooltip title="删除">
-                                                    <span>
-                                                        <IconButton
-                                                            size="small"
-                                                            color="error"
-                                                            aria-label={`删除 ${job.name}`}
-                                                            disabled={running}
-                                                            onClick={() => onDelete(job)}
-                                                        >
-                                                            <DeleteOutlineIcon fontSize="small" />
-                                                        </IconButton>
-                                                    </span>
-                                                </Tooltip>
+                                                <Button
+                                                    size="small"
+                                                    variant="outlined"
+                                                    color={running ? 'error' : 'primary'}
+                                                    startIcon={
+                                                        compact ? undefined : running ? (
+                                                            <StopCircleOutlinedIcon />
+                                                        ) : (
+                                                            <PlayArrowOutlined />
+                                                        )
+                                                    }
+                                                    aria-label={
+                                                        (running
+                                                            ? '停止 '
+                                                            : state?.state === 'failed'
+                                                              ? '重试 '
+                                                              : '运行 ') + job.name
+                                                    }
+                                                    disabled={!running && !job.enabled}
+                                                    onClick={() =>
+                                                        running ? onStop(job) : onRun(job)
+                                                    }
+                                                >
+                                                    {running
+                                                        ? '停止'
+                                                        : state?.state === 'failed'
+                                                          ? '重试'
+                                                          : '运行'}
+                                                </Button>
+                                                <IconButton
+                                                    aria-label={`更多操作 ${job.name}`}
+                                                    onClick={event =>
+                                                        setActions({
+                                                            anchor: event.currentTarget,
+                                                            id: job.id,
+                                                        })
+                                                    }
+                                                >
+                                                    <MoreHoriz />
+                                                </IconButton>
                                             </Stack>
                                         </TableCell>
                                     </TableRow>
@@ -695,7 +831,7 @@ function JobTable({
                             })}
                             {paginated.length === 0 && (
                                 <TableRow>
-                                    <TableCell colSpan={9} sx={{ px: 0 }}>
+                                    <TableCell colSpan={7} sx={{ px: 0 }}>
                                         <Box
                                             sx={{
                                                 position: 'sticky',
@@ -716,6 +852,11 @@ function JobTable({
                     </Table>
                 </TableContainer>
                 <TablePagination
+                    sx={{
+                        '& .MuiTablePagination-toolbar': { pl: 1 },
+                        '& .MuiTablePagination-actions': { ml: 0 },
+                        '& .MuiTablePagination-input': { mx: 0.5 },
+                    }}
                     component="div"
                     count={visible.length}
                     page={page}
@@ -729,6 +870,39 @@ function JobTable({
                     }}
                 />
             </Paper>
+            {compact && (
+                <Box
+                    sx={{
+                        position: 'sticky',
+                        bottom: 0,
+                        py: 1,
+                        bgcolor: 'background.default',
+                        zIndex: 1,
+                    }}
+                >
+                    <Button
+                        variant="contained"
+                        fullWidth
+                        startIcon={<AddOutlinedIcon />}
+                        onClick={onAdd}
+                    >
+                        添加任务
+                    </Button>
+                </Box>
+            )}
+            {compact ? (
+                <Drawer anchor="bottom" open={!!active} onClose={() => setActions(null)}>
+                    <Box sx={{ p: 2 }}>{options}</Box>
+                </Drawer>
+            ) : (
+                <Menu
+                    anchorEl={actions?.anchor ?? null}
+                    open={!!active}
+                    onClose={() => setActions(null)}
+                >
+                    {active && <Box>{options}</Box>}
+                </Menu>
+            )}
         </Stack>
     )
 }
@@ -771,8 +945,7 @@ function RunningProgress({ progress }: { progress: RunProgressResponse }) {
     )
 }
 
-// LastRunTime 用时间承载“最近运行”语义；文字颜色同时传达最终结果。
-function LastRunTime({ status }: { status: RunStatusResponse | undefined }) {
+function LastRunTime({ job, status }: { job: JobResponse; status: RunStatusResponse | undefined }) {
     if (status?.run_id === undefined) {
         return (
             <Typography variant="caption" color="text.secondary">
@@ -789,12 +962,20 @@ function LastRunTime({ status }: { status: RunStatusResponse | undefined }) {
                 sx={{
                     color: runStateColor(status.state),
                     display: 'inline-flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    gap: 0.5,
                     fontSize: '0.875rem',
                     textDecoration: 'none',
                     '&:hover': { textDecoration: 'underline' },
                 }}
             >
-                {formatShortDateTime(time)}
+                <RunRecordChip
+                    run={{ job_kind: job.kind, status: status.state, result: status.result }}
+                />
+                <Typography variant="caption" color="text.secondary">
+                    {formatShortDateTime(time)}
+                </Typography>
             </Box>
         </Tooltip>
     )
