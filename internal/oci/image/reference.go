@@ -61,38 +61,18 @@ func parseReference(ref string, requireTag bool) *ImageReference {
 		}
 	}
 
-	imageParts := strings.Split(imagePath, "/")
-	if len(imageParts) == 0 {
+	imageParts := strings.Split(normalizeRepo(imagePath), "/")
+
+	if len(imageParts) < 2 {
 		return nil
 	}
 
-	isRegistry := false
-	if len(imageParts) > 1 {
-		firstPart := imageParts[0]
-		if strings.Contains(firstPart, ".") || strings.Contains(firstPart, ":") || firstPart == "localhost" {
-			isRegistry = true
-		}
-	}
-
-	if isRegistry {
-		imageRef.Registry = imageParts[0]
-		if len(imageParts) == 2 {
-			imageRef.RepoName = imageParts[1]
-			return imageRef
-		}
-
-		imageRef.Namespace = strings.Join(imageParts[1:len(imageParts)-1], "/")
-		imageRef.RepoName = imageParts[len(imageParts)-1]
-		return imageRef
-	}
-
 	imageRef.Registry = "docker.io"
-	if len(imageParts) == 1 {
-		imageRef.Namespace = "library"
-		imageRef.RepoName = imageParts[0]
-		return imageRef
+	first := imageParts[0]
+	if strings.ContainsAny(first, ".:") || first == "localhost" {
+		imageRef.Registry = first
+		imageParts = imageParts[1:]
 	}
-
 	imageRef.Namespace = strings.Join(imageParts[:len(imageParts)-1], "/")
 	imageRef.RepoName = imageParts[len(imageParts)-1]
 	return imageRef

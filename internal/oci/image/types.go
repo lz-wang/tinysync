@@ -134,12 +134,14 @@ func ExpandSrcImages(srcImages []string) []ImageRef {
 	return refs
 }
 
-// normalizeRepo 规范化仓库名，为没有命名空间的镜像添加 library/ 前缀
+// normalizeRepo 为 Docker Hub 单段仓库名补全 library，保留显式的 docker.io 前缀。
 func normalizeRepo(repo string) string {
-	// 如果已经包含 /，说明有命名空间或 registry，直接返回
-	if strings.Contains(repo, "/") {
+	name, explicit := strings.CutPrefix(repo, "docker.io/")
+	if name == "" || strings.Contains(name, "/") {
 		return repo
 	}
-	// docker.io 官方镜像需要添加 library/ 前缀
-	return "library/" + repo
+	if explicit {
+		return "docker.io/library/" + name
+	}
+	return "library/" + name
 }

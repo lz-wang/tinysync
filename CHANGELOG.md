@@ -31,6 +31,7 @@ GitHub Release 摘要一致。
 
 ### 修复
 
+- 镜像同步和标签查询现在会为 `docker.io/alpine` 这类省略命名空间的 Docker Hub 镜像补全 `library`。同步时，`docker.io/alpine:3` 和 `alpine:3` 生成相同的目标路径。
 - 空目录的文件列表返回空数组，避免文件管理页面无法显示。
 
 ## [0.17.0] - 2026-12-13

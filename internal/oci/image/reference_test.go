@@ -122,3 +122,19 @@ func TestParseRepository(t *testing.T) {
 		})
 	}
 }
+
+func TestDockerHubOfficialImageAliases(t *testing.T) {
+	for _, repo := range []string{"alpine", "library/alpine", "docker.io/alpine", "docker.io/library/alpine"} {
+		t.Run(repo, func(t *testing.T) {
+			if got := ParseRepository(repo).FullRepoName(); got != "docker.io/library/alpine" {
+				t.Errorf("repository = %q", got)
+			}
+			if got := ParseReference(repo).FullName(); got != "docker.io/library/alpine:latest" {
+				t.Errorf("default tag = %q", got)
+			}
+			if got := ParseReference(repo + ":3").FullName(); got != "docker.io/library/alpine:3" {
+				t.Errorf("explicit tag = %q", got)
+			}
+		})
+	}
+}

@@ -184,3 +184,37 @@ func TestCanceledOCIPreservesSummaryAndItems(t *testing.T) {
 		t.Fatalf("items=%d summary=%+v", items.count, summary)
 	}
 }
+
+func TestImageDestinationPaths(t *testing.T) {
+	cnb := Registry{
+		Host:          "docker.cnb.cool/lzwang/mirrors",
+		PathTransform: &registry.PathTransformConfig{Mode: "encode", Separator: "---"},
+	}
+	zot := Registry{Host: "home-zot.lzwang.com"}
+	for _, tc := range []struct {
+		source string
+		dst    Registry
+		want   string
+	}{
+		{"alpine:3", cnb, "docker.cnb.cool/lzwang/mirrors/docker.io---library---alpine:3"},
+		{"docker.io/alpine:3", cnb, "docker.cnb.cool/lzwang/mirrors/docker.io---library---alpine:3"},
+		{"valkey/valkey:8", cnb, "docker.cnb.cool/lzwang/mirrors/docker.io---valkey---valkey:8"},
+		{"ghcr.io/steveiliop56/tinyauth:latest", cnb, "docker.cnb.cool/lzwang/mirrors/ghcr.io---steveiliop56---tinyauth:latest"},
+		{"quay.io/minio/minio:latest", cnb, "docker.cnb.cool/lzwang/mirrors/quay.io---minio---minio:latest"},
+		{"alpine:3", zot, "home-zot.lzwang.com/docker.io/library/alpine:3"},
+		{"docker.io/alpine:3", zot, "home-zot.lzwang.com/docker.io/library/alpine:3"},
+		{"valkey/valkey:8", zot, "home-zot.lzwang.com/docker.io/valkey/valkey:8"},
+		{"ghcr.io/steveiliop56/tinyauth:latest", zot, "home-zot.lzwang.com/ghcr.io/steveiliop56/tinyauth:latest"},
+		{"quay.io/minio/minio:latest", zot, "home-zot.lzwang.com/quay.io/minio/minio:latest"},
+	} {
+		t.Run(tc.dst.Host+"/"+tc.source, func(t *testing.T) {
+			refs, err := ExpandSrcImages([]string{tc.source})
+			if err != nil || len(refs) != 1 {
+				t.Fatalf("ExpandSrcImages = %v, %v", refs, err)
+			}
+			if got := task.BuildDestinationPath(refs[0], nil, tc.dst.RegistryConfig()); got != tc.want {
+				t.Errorf("destination = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
