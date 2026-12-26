@@ -366,7 +366,7 @@ jobs:
           class Tinysync < Formula
             desc "File sync server for HomeLab with WebDAV, S3 and SFTP sources"
             homepage "https://github.com/lz-wang/tinysync"
-            license "MIT"
+            license :cannot_represent
 
             on_macos do
               on_arm do
