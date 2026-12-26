@@ -3,8 +3,18 @@ import SyncOutlinedIcon from '@mui/icons-material/SyncOutlined'
 import { Alert, Box, CircularProgress, IconButton, Tooltip, Typography } from '@mui/material'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { type JobResponse, listJobs, listLocalFiles, localFileDownloadURL, runJob } from '../../api'
+import {
+    isFileJobConfig,
+    type JobResponse,
+    listJobs,
+    listLocalFiles,
+    listShares,
+    localFileDownloadURL,
+    runJob,
+    type ShareResponse,
+} from '../../api'
 import { useToast } from '../../app/toast'
+import { formatDateTime } from '../history/shared'
 import ReadOnlyFileManager from './ReadOnlyFileManager'
 import ShareDialog from './ShareDialog'
 
@@ -12,6 +22,13 @@ import ShareDialog from './ShareDialog'
 // 来源于 URL，因此浏览位置可以被后退、刷新和分享链接准确恢复。
 export default function LocalFileBrowser({ onChanged }: { onChanged?: () => void }) {
     const toast = useToast()
+    const [shares, setShares] = useState<ShareResponse[]>([])
+    const refreshShares = useCallback(() => {
+        void listShares()
+            .then(setShares)
+            .catch(() => toast.error('无法加载共享状态'))
+    }, [toast])
+    useEffect(refreshShares, [refreshShares])
     const [jobs, setJobs] = useState<JobResponse[] | null>(null)
     const [loadError, setLoadError] = useState<string | null>(null)
     const [running, setRunning] = useState(false)
@@ -19,13 +36,47 @@ export default function LocalFileBrowser({ onChanged }: { onChanged?: () => void
     const [searchParams, setSearchParams] = useSearchParams()
     const jobId = searchParams.get('job') ?? ''
     const path = searchParams.get('path') ?? '/'
+    const config = jobs?.find(j => j.id === jobId)?.config
+    const shareLabels = useMemo(() => {
+        const labels = new Map<string, ShareResponse[]>()
+        if (!config || !isFileJobConfig(config)) return labels
+        const root = config.local_root.replaceAll('\\', '/').replace(/\/$/, '')
+        for (const share of shares) {
+            const target = share.local_path.replaceAll('\\', '/')
+            if (target !== root && !target.startsWith(`${root}/`)) continue
+            const relative = target.slice(root.length) || '/'
+            labels.set(relative, [...(labels.get(relative) ?? []), share])
+        }
+        return labels
+    }, [config, shares])
+    const badges = (target: string) =>
+        shareLabels.get(target)?.map(s => (
+            <Typography
+                key={s.id}
+                variant="caption"
+                sx={{ display: 'block', overflowWrap: 'anywhere' }}
+                color={
+                    !s.enabled || Date.parse(s.expires_at) <= Date.now()
+                        ? 'text.secondary'
+                        : 'primary.main'
+                }
+            >
+                {!s.enabled
+                    ? '共享已停用'
+                    : Date.parse(s.expires_at) <= Date.now()
+                      ? '共享已过期'
+                      : s.expires_at
+                        ? `已共享 · ${formatDateTime(s.expires_at)} 到期`
+                        : '已共享 · 永不过期'}
+            </Typography>
+        ))
     const showHidden = searchParams.get('hidden') === 'true'
 
     useEffect(() => {
         let cancelled = false
         listJobs()
             .then(list => {
-                if (!cancelled) setJobs(list)
+                if (!cancelled) setJobs(list.filter(j => isFileJobConfig(j.config)))
             })
             .catch((error: unknown) => {
                 if (!cancelled) {
@@ -103,6 +154,7 @@ export default function LocalFileBrowser({ onChanged }: { onChanged?: () => void
                 onResourceChange={nextJobId => updateLocation(nextJobId, '/')}
                 onShowHiddenChange={nextShowHidden => updateLocation(jobId, path, nextShowHidden)}
                 path={path}
+                renderBadge={entry => badges(entry.path)}
                 renderActions={entry =>
                     entry.kind === 'file' || entry.kind === 'directory' ? (
                         <Tooltip title="分享">
@@ -123,6 +175,7 @@ export default function LocalFileBrowser({ onChanged }: { onChanged?: () => void
                 showHidden={showHidden}
                 toolbarActions={
                     <>
+                        {badges(path)}
                         <Tooltip title={path === '/' ? '共享任务根目录' : '共享当前目录'}>
                             <span>
                                 <IconButton
@@ -155,7 +208,10 @@ export default function LocalFileBrowser({ onChanged }: { onChanged?: () => void
                     targetPath={shareTargetPath}
                     jobId={jobId}
                     onClose={() => setShareTargetPath(null)}
-                    onCreated={() => onChanged?.()}
+                    onCreated={() => {
+                        refreshShares()
+                        onChanged?.()
+                    }}
                     open
                 />
             )}

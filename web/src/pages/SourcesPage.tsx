@@ -1,8 +1,15 @@
 import AddOutlinedIcon from '@mui/icons-material/AddOutlined'
+import CloudOutlined from '@mui/icons-material/CloudOutlined'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
-import NetworkCheckOutlinedIcon from '@mui/icons-material/NetworkCheckOutlined'
+import FolderOutlined from '@mui/icons-material/FolderOutlined'
+import GitHub from '@mui/icons-material/GitHub'
+import LanguageOutlined from '@mui/icons-material/LanguageOutlined'
+import LanOutlined from '@mui/icons-material/LanOutlined'
+
 import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined'
+import StorageOutlined from '@mui/icons-material/StorageOutlined'
+import TerminalOutlined from '@mui/icons-material/TerminalOutlined'
 import {
     Box,
     Button,
@@ -37,6 +44,7 @@ import {
     type GitHubReleaseConfig,
     type HTTPConfig,
     type LocalConfig,
+    listJobs,
     listSources,
     type S3Config,
     type SFTPConfig,
@@ -57,6 +65,16 @@ type SortField = 'name' | 'type' | 'location' | 'enabled'
 
 // SourcesPage 使用原生 MUI Table 管理同步源（文件协议 Source）；页尾的
 // Registry 分区承载 OCI 目标仓库与加速器配置；操作反馈统一走全局 toast。
+const icons = {
+    webdav: CloudOutlined,
+    s3: StorageOutlined,
+    sftp: TerminalOutlined,
+    smb: LanOutlined,
+    github_release: GitHub,
+    local: FolderOutlined,
+    http: LanguageOutlined,
+}
+type Checks = Record<string, { ok: boolean; version: string; time: string }>
 export default function SourcesPage() {
     usePageTitle('同步源')
     const toast = useToast()
@@ -75,6 +93,19 @@ export default function SourcesPage() {
     const [editing, setEditing] = useState<SourceResponse | null>(null)
     const [deleting, setDeleting] = useState<SourceResponse | null>(null)
     const [batchDeleting, setBatchDeleting] = useState<SourceResponse[] | null>(null)
+    const [counts, setCounts] = useState<Record<string, number> | null>(null)
+    const [checks, setChecks] = useState<Checks>({})
+    useEffect(() => {
+        void listJobs()
+            .then(jobs => {
+                const next: Record<string, number> = {}
+                for (const { config } of jobs)
+                    if ('source_id' in config)
+                        next[config.source_id] = (next[config.source_id] ?? 0) + 1
+                setCounts(next)
+            })
+            .catch(() => toast.error('无法加载关联任务数'))
+    }, [toast])
     const [testing, setTesting] = useState<string | null>(null)
     const reload = useCallback(async () => setSources(await listSources()), [])
     useEffect(() => {
@@ -85,8 +116,18 @@ export default function SourcesPage() {
     }, [reload, toast])
     async function handleTest(source: SourceResponse) {
         setTesting(source.id)
+        const record = (ok: boolean) =>
+            setChecks(prev => ({
+                ...prev,
+                [source.id]: {
+                    ok,
+                    time: new Date().toLocaleTimeString(),
+                    version: source.updated_at,
+                },
+            }))
         try {
             const result = await testSource(source.id)
+            record(result.ok)
             if (result.ok) {
                 toast.success(
                     source.type === 'local'
@@ -99,6 +140,7 @@ export default function SourcesPage() {
                 )
             }
         } catch (e) {
+            record(false)
             toast.error(e instanceof Error ? e.message : String(e))
         } finally {
             setTesting(null)
@@ -128,6 +170,8 @@ export default function SourcesPage() {
                     <SourceTable
                         sources={sources}
                         testing={testing}
+                        counts={counts}
+                        checks={checks}
                         onAdd={() => {
                             setEditing(null)
                             setDialogOpen(true)
@@ -211,6 +255,8 @@ export default function SourcesPage() {
 function SourceTable({
     sources,
     testing,
+    counts,
+    checks,
     onAdd,
     onTest,
     onEdit,
@@ -220,6 +266,8 @@ function SourceTable({
 }: {
     sources: SourceResponse[]
     testing: string | null
+    counts: Record<string, number> | null
+    checks: Checks
     onAdd: () => void
     onTest: (source: SourceResponse) => void
     onEdit: (source: SourceResponse) => void
@@ -392,7 +440,7 @@ function SourceTable({
                         maxHeight: '62dvh',
                     }}
                 >
-                    <Table size="small" sx={{ minWidth: 760 }}>
+                    <Table size="small" sx={{ minWidth: 840, '& td': { py: 1.25 } }}>
                         <TableHead>
                             <TableRow>
                                 <TableCell padding="checkbox">
@@ -460,14 +508,60 @@ function SourceTable({
                                         >
                                             {source.name}
                                         </Typography>
+                                        <Typography
+                                            variant="caption"
+                                            color="text.secondary"
+                                            sx={{ display: 'block' }}
+                                        >
+                                            {counts === null ? '—' : (counts[source.id] ?? 0)}{' '}
+                                            个任务
+                                        </Typography>
                                     </TableCell>
                                     <TableCell>
-                                        <Chip label={source.type.toUpperCase()} size="small" />
+                                        <Stack
+                                            direction="row"
+                                            spacing={1}
+                                            sx={{ alignItems: 'center' }}
+                                        >
+                                            <Box
+                                                component={icons[source.type]}
+                                                color="primary"
+                                                fontSize="small"
+                                            />
+                                            <Typography variant="body2">
+                                                {
+                                                    {
+                                                        github_release: 'GitHub Release',
+                                                        local: 'LOCAL',
+                                                        webdav: 'WebDAV',
+                                                        s3: 'S3',
+                                                        smb: 'SMB',
+                                                        sftp: 'SFTP',
+                                                        http: 'HTTP',
+                                                    }[source.type]
+                                                }
+                                            </Typography>
+                                        </Stack>
                                     </TableCell>
                                     <TableCell
                                         sx={{ fontFamily: 'monospace', wordBreak: 'break-all' }}
                                     >
                                         {locationSummary(source)}
+                                        <Typography
+                                            variant="caption"
+                                            sx={{ display: 'block' }}
+                                            color={
+                                                checks[source.id]?.version !== source.updated_at
+                                                    ? 'text.secondary'
+                                                    : checks[source.id].ok
+                                                      ? 'success.main'
+                                                      : 'error.main'
+                                            }
+                                        >
+                                            {checks[source.id]?.version !== source.updated_at
+                                                ? '本页尚未测试'
+                                                : `上次测试${checks[source.id].ok ? '成功' : '失败'} · ${checks[source.id].time}`}
+                                        </Typography>
                                     </TableCell>
                                     <TableCell>
                                         <Tooltip title={source.enabled ? '停用' : '启用'}>
@@ -497,7 +591,8 @@ function SourceTable({
                                                 }
                                             >
                                                 <span>
-                                                    <IconButton
+                                                    <Button
+                                                        variant="outlined"
                                                         size="small"
                                                         aria-label={`测试 ${source.name}`}
                                                         disabled={testing !== null}
@@ -506,9 +601,9 @@ function SourceTable({
                                                         {testing === source.id ? (
                                                             <CircularProgress size={18} />
                                                         ) : (
-                                                            <NetworkCheckOutlinedIcon fontSize="small" />
+                                                            <>测试</>
                                                         )}
-                                                    </IconButton>
+                                                    </Button>
                                                 </span>
                                             </Tooltip>
                                             <Tooltip title="编辑">

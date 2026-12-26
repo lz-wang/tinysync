@@ -138,7 +138,21 @@ export function ImageStatusTable({
                 </Stack>
             )}
             <TableContainer sx={{ flexGrow: 1, minHeight: 0, overflow: 'auto' }}>
-                <Table size="small" sx={{ minWidth: 960 }}>
+                <Table
+                    size="small"
+                    sx={{
+                        minWidth: 860,
+                        '& td': { py: 1.25 },
+                        '& td:nth-of-type(2)': { fontWeight: 600 },
+                        '& td:last-child,& th:last-child': {
+                            position: 'sticky',
+                            right: 0,
+                            bgcolor: 'background.paper',
+                            borderLeft: 1,
+                            borderColor: 'divider',
+                        },
+                    }}
+                >
                     <TableHead>
                         <TableRow>
                             <TableCell padding="checkbox">
@@ -247,7 +261,8 @@ export function ImageStatusTable({
                                                 }
                                             >
                                                 <span>
-                                                    <IconButton
+                                                    <Button
+                                                        variant="outlined"
                                                         size="small"
                                                         color="primary"
                                                         aria-label={`同步 ${item.source}`}
@@ -260,9 +275,9 @@ export function ImageStatusTable({
                                                                 color="inherit"
                                                             />
                                                         ) : (
-                                                            <BoltIcon fontSize="small" />
+                                                            <>同步</>
                                                         )}
-                                                    </IconButton>
+                                                    </Button>
                                                 </span>
                                             </Tooltip>
                                             <Tooltip title="添加到任务">

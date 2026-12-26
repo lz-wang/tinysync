@@ -1,7 +1,9 @@
 import ArrowUpwardOutlinedIcon from '@mui/icons-material/ArrowUpwardOutlined'
+import ContentCopyOutlined from '@mui/icons-material/ContentCopyOutlined'
 import DownloadOutlinedIcon from '@mui/icons-material/DownloadOutlined'
 import FolderOutlinedIcon from '@mui/icons-material/FolderOutlined'
 import InsertDriveFileOutlinedIcon from '@mui/icons-material/InsertDriveFileOutlined'
+import MoreHoriz from '@mui/icons-material/MoreHoriz'
 import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined'
 import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined'
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined'
@@ -11,6 +13,7 @@ import {
     Button,
     Chip,
     CircularProgress,
+    Drawer,
     IconButton,
     Link,
     MenuItem,
@@ -26,9 +29,11 @@ import {
     TextField,
     Tooltip,
     Typography,
+    useMediaQuery,
 } from '@mui/material'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FileEntry } from '../../api'
+import { copyText } from '../../app/clipboard'
 import { useToast } from '../../app/toast'
 import { formatBytes, formatDateTime } from '../history/shared'
 
@@ -52,6 +57,7 @@ export default function ReadOnlyFileManager({
     load,
     downloadURL,
     renderActions,
+    renderBadge,
     toolbarActions,
     showHidden = false,
     onShowHiddenChange,
@@ -65,6 +71,7 @@ export default function ReadOnlyFileManager({
     onPathChange: (path: string) => void
     load: (path: string, cursor?: string) => Promise<{ entries: FileEntry[]; nextCursor: string }>
     downloadURL: (path: string) => string
+    renderBadge?: (entry: FileEntry) => React.ReactNode
     renderActions?: (entry: FileEntry) => React.ReactNode
     toolbarActions?: React.ReactNode
     showHidden?: boolean
@@ -72,6 +79,8 @@ export default function ReadOnlyFileManager({
     showManaged?: boolean
 }) {
     const toast = useToast()
+    const compact = useMediaQuery('(max-width: 900px)')
+    const [more, setMore] = useState<string | null>(null)
     const [entries, setEntries] = useState<FileEntry[]>([])
     const [nextCursor, setNextCursor] = useState('')
     const [loading, setLoading] = useState(false)
@@ -116,6 +125,7 @@ export default function ReadOnlyFileManager({
     }, [fetchPage])
 
     const openDirectory = (nextPath: string) => onPathChange(nextPath)
+    const selectedEntry = entries.find(entry => entry.path === more)
     const pathParts = useMemo(() => path.split('/').filter(Boolean), [path])
     const parentPath = pathParts.length === 0 ? '/' : `/${pathParts.slice(0, -1).join('/')}` || '/'
     const sortedEntries = useMemo(
@@ -205,7 +215,16 @@ export default function ReadOnlyFileManager({
                 >
                     上一级
                 </Button>
-                <Breadcrumbs aria-label="当前位置" sx={{ flex: 1, minWidth: 0 }}>
+                <Breadcrumbs
+                    aria-label="当前位置"
+                    separator="›"
+                    sx={{
+                        flex: 1,
+                        minWidth: 0,
+                        '& li': { maxWidth: '100%', overflowWrap: 'anywhere' },
+                        '& button': { textAlign: 'left' },
+                    }}
+                >
                     <Link component="button" underline="hover" onClick={() => openDirectory('/')}>
                         根目录
                     </Link>
@@ -229,6 +248,19 @@ export default function ReadOnlyFileManager({
                     })}
                 </Breadcrumbs>
                 <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
+                    <Tooltip title="复制当前相对路径">
+                        <IconButton
+                            size="small"
+                            aria-label="复制当前相对路径"
+                            onClick={() =>
+                                void copyText(path)
+                                    .then(() => toast.success('已复制当前相对路径'))
+                                    .catch(() => toast.error('复制路径失败'))
+                            }
+                        >
+                            <ContentCopyOutlined fontSize="small" />
+                        </IconButton>
+                    </Tooltip>
                     {onShowHiddenChange !== undefined && (
                         <Tooltip
                             title={showHidden ? '隐藏隐藏文件和文件夹' : '显示隐藏文件和文件夹'}
@@ -262,7 +294,29 @@ export default function ReadOnlyFileManager({
                 </Stack>
             </Stack>
             <TableContainer sx={{ flex: 1, overflowY: 'auto' }}>
-                <Table size="small" aria-label="文件列表">
+                <Table
+                    size="small"
+                    aria-label="文件列表"
+                    sx={
+                        compact
+                            ? {
+                                  tableLayout: 'fixed',
+                                  '& tr>*:not(:first-child):not(:last-child)': { display: 'none' },
+                                  '& th:last-child': { width: 76 },
+                                  '& td': { px: 1 },
+                                  '& button': { maxWidth: '100%' },
+                              }
+                            : {
+                                  '& td': { py: 1 },
+                                  '@media (hover:hover)': {
+                                      '& tr:not(:hover):not(:focus-within) .file-actions': {
+                                          opacity: 0,
+                                      },
+                                      '& .file-actions': { transition: 'opacity 140ms' },
+                                  },
+                              }
+                    }
+                >
                     <TableHead>
                         <TableRow>
                             <TableCell>{sortableHeader('名称', 'name')}</TableCell>
@@ -321,6 +375,23 @@ export default function ReadOnlyFileManager({
                                                 </Typography>
                                             </Stack>
                                         )}
+                                        {renderBadge?.(entry)}
+                                        {compact && (
+                                            <Typography variant="caption" color="text.secondary">
+                                                {file
+                                                    ? formatBytes(entry.size)
+                                                    : directory
+                                                      ? '文件夹'
+                                                      : entry.kind}{' '}
+                                                ·{' '}
+                                                {formatDateTime(
+                                                    entry.modified_at ?? undefined,
+                                                    '—',
+                                                )}{' '}
+                                                {showManaged &&
+                                                    (entry.managed ? '受管理' : '未管理')}
+                                            </Typography>
+                                        )}
                                     </TableCell>
                                     <TableCell>
                                         {directory
@@ -356,16 +427,29 @@ export default function ReadOnlyFileManager({
                                         </TableCell>
                                     )}
                                     <TableCell align="center">
-                                        {file && (
-                                            <IconButton
-                                                aria-label={`下载 ${entry.name}`}
-                                                href={downloadURL(entry.path)}
-                                                size="small"
-                                            >
-                                                <DownloadOutlinedIcon fontSize="small" />
-                                            </IconButton>
+                                        {compact ? (
+                                            (file || renderActions) && (
+                                                <IconButton
+                                                    aria-label={`更多操作 ${entry.name}`}
+                                                    onClick={() => setMore(entry.path)}
+                                                >
+                                                    <MoreHoriz />
+                                                </IconButton>
+                                            )
+                                        ) : (
+                                            <Box className="file-actions">
+                                                {file && (
+                                                    <IconButton
+                                                        aria-label={`下载 ${entry.name}`}
+                                                        href={downloadURL(entry.path)}
+                                                        size="small"
+                                                    >
+                                                        <DownloadOutlinedIcon fontSize="small" />
+                                                    </IconButton>
+                                                )}
+                                                {renderActions?.(entry)}
+                                            </Box>
                                         )}
-                                        {renderActions?.(entry)}
                                     </TableCell>
                                 </TableRow>
                             )
@@ -395,6 +479,26 @@ export default function ReadOnlyFileManager({
                     )}
                 </Box>
             )}
+            <Drawer anchor="bottom" open={compact && !!selectedEntry} onClose={() => setMore(null)}>
+                {selectedEntry && (
+                    <Box sx={{ p: 2, overflowWrap: 'anywhere' }}>
+                        <Typography variant="subtitle2">{selectedEntry.name}</Typography>
+                        {selectedEntry.kind === 'file' && (
+                            <Button
+                                href={downloadURL(selectedEntry.path)}
+                                startIcon={<DownloadOutlinedIcon />}
+                                onClick={() => setMore(null)}
+                            >
+                                下载
+                            </Button>
+                        )}
+                        <Box component="span" onClick={() => setMore(null)}>
+                            {renderActions?.(selectedEntry)}
+                        </Box>
+                        <Button onClick={() => setMore(null)}>关闭</Button>
+                    </Box>
+                )}
+            </Drawer>
         </Paper>
     )
 }

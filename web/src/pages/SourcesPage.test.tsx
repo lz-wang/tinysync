@@ -2,13 +2,14 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SourceResponse } from '../api'
-import { deleteSource, listSources, testSource, updateSource } from '../api'
+import { deleteSource, listJobs, listSources, testSource, updateSource } from '../api'
 import { ToastProvider } from '../app/toast'
 import SourcesPage from './SourcesPage'
 
 // mock 整个 API 模块：页面树内 SourceDialog / DeleteSourceDialog 也引用它。
 vi.mock('../api', () => ({
     deleteSource: vi.fn(),
+    listJobs: vi.fn(),
     listSources: vi.fn(),
     testSource: vi.fn(),
     updateSource: vi.fn(),
@@ -43,6 +44,7 @@ function renderPage() {
 }
 
 beforeEach(() => {
+    vi.mocked(listJobs).mockResolvedValue([])
     mocked.listSources.mockResolvedValue([webdavSource])
 })
 
@@ -126,4 +128,13 @@ it('HTTP 源显示 HTTP 类型与 base_url 位置摘要，并可按类型筛选'
     fireEvent.click(await screen.findByRole('option', { name: 'HTTP' }))
     await waitFor(() => expect(screen.queryByRole('link', { name: 'NAS WebDAV' })).toBeNull())
     expect(screen.getByRole('link', { name: '镜像站' })).toBeTruthy()
+})
+
+it('连接检查结果与启用状态分开显示', async () => {
+    mocked.testSource.mockResolvedValue({ ok: true, latency_ms: 12 })
+    renderPage()
+    expect(await screen.findByText('本页尚未测试')).toBeTruthy()
+    fireEvent.click(screen.getByLabelText('测试 NAS WebDAV'))
+    expect(await screen.findByText(/上次测试成功/)).toBeTruthy()
+    expect(screen.getByText('已启用')).toBeTruthy()
 })
