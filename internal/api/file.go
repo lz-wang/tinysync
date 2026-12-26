@@ -89,6 +89,9 @@ func (h *fileHandlers) remoteList(c *gin.Context) {
 		handleFileError(c, err)
 		return
 	}
+	if entries == nil {
+		entries = []browser.Entry{}
+	}
 	if !showHidden {
 		visible := entries[:0]
 		for _, entry := range entries {
@@ -181,6 +184,9 @@ func (h *fileHandlers) localList(c *gin.Context) {
 	if err != nil {
 		handleFileError(c, err)
 		return
+	}
+	if entries == nil {
+		entries = []browser.Entry{}
 	}
 	if !showHidden {
 		visible := entries[:0]

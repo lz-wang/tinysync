@@ -23,6 +23,7 @@ import {
     LinearProgress,
     Menu,
     MenuItem,
+    MenuList,
     Paper,
     Stack,
     Table,
@@ -595,6 +596,11 @@ function JobTable({
                             compact
                                 ? {
                                       display: 'block',
+                                      '& th:first-child,& td:first-child': {
+                                          width: 40,
+                                          p: 0,
+                                          textAlign: 'center',
+                                      },
                                       '& thead, & tbody': { display: 'block' },
                                       '& thead tr': {
                                           display: 'flex',
@@ -605,7 +611,7 @@ function JobTable({
                                       '& th:nth-of-type(n+3)': { display: 'none' },
                                       '& tbody tr': {
                                           display: 'grid',
-                                          gridTemplateColumns: '36px minmax(0,1fr) auto',
+                                          gridTemplateColumns: '40px minmax(0,1fr) auto',
                                           alignItems: 'center',
                                           py: 1,
                                           borderBottom: 1,
@@ -627,7 +633,11 @@ function JobTable({
                                   }
                                 : {
                                       '& td': { py: 1.25, px: 1.5 },
-                                      '& td:first-of-type': { px: 0.5 },
+                                      '& td:first-of-type,& th:first-of-type': {
+                                          width: 48,
+                                          px: 0.5,
+                                          textAlign: 'center',
+                                      },
                                       tableLayout: 'fixed',
                                       '& th:nth-of-type(4)': { width: 92 },
                                       '& th:last-child': { width: 142 },
@@ -901,7 +911,7 @@ function JobTable({
             )}
             {compact ? (
                 <Drawer anchor="bottom" open={!!active} onClose={() => setActions(null)}>
-                    <Box sx={{ p: 2 }}>{options}</Box>
+                    <MenuList sx={{ p: 2 }}>{options}</MenuList>
                 </Drawer>
             ) : (
                 <Menu

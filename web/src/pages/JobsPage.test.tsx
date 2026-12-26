@@ -211,3 +211,23 @@ it('失败项显示重试入口，停用后禁止运行', async () => {
     fireEvent.click(screen.getByLabelText('更多操作 任务一'))
     expect(await screen.findByText('编辑')).toBeTruthy()
 })
+
+it('手机端更多操作抽屉显示编辑和删除', async () => {
+    vi.stubGlobal('matchMedia', (media: string) => ({
+        media,
+        matches: media.includes('1150px'),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+    }))
+    try {
+        renderPage()
+        expect(await screen.findByRole('button', { name: '筛选' })).toBeTruthy()
+        const trigger = await screen.findByLabelText('更多操作 任务一')
+        trigger.focus()
+        fireEvent.click(trigger)
+        expect(await screen.findByRole('menuitem', { name: '编辑' })).toBeTruthy()
+        expect(screen.getByRole('menuitem', { name: '删除' })).toBeTruthy()
+    } finally {
+        vi.unstubAllGlobals()
+    }
+})

@@ -376,6 +376,15 @@ func (e *localFilesEnv) write(t *testing.T, rel, content string) {
 	}
 }
 
+func TestEmptyLocalDirectoryReturnsArray(t *testing.T) {
+	env := newLocalFilesEnv(t)
+	w := doJSON(t, env.router, http.MethodGet, "/api/v1/jobs/"+env.jobID+"/files?path=/", "")
+	var page localListResponse
+	if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &page) != nil || page.Entries == nil || len(page.Entries) != 0 {
+		t.Fatalf("empty directory: %d %s", w.Code, w.Body)
+	}
+}
+
 // 本地列表携带 managed 标记；URL 编码的 traversal 被拒绝。
 func TestLocalFilesListAPI(t *testing.T) {
 	env := newLocalFilesEnv(t)

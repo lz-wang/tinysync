@@ -117,7 +117,7 @@ function Navigation({
                     left: 8,
                     right: 8,
                     height: 48,
-                    borderRadius: 10,
+                    borderRadius: '10px',
                     bgcolor: theme.palette.mode === 'dark' ? '#1e3763' : '#d8e7ff',
                     pointerEvents: 'none',
                 }}
@@ -133,7 +133,7 @@ function Navigation({
                             onClick={() => go(item.to)}
                             sx={{
                                 flex: '0 0 48px',
-                                borderRadius: 10,
+                                borderRadius: '10px',
                                 mt: item.to === '/settings' ? 'auto' : 0,
                                 px: 0,
                                 overflow: 'hidden',

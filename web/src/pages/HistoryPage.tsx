@@ -297,7 +297,14 @@ function RunsTable({
                                 />
                             </TableCell>
                             <TableCell>
-                                {run.trigger.charAt(0).toUpperCase() + run.trigger.slice(1)}
+                                {
+                                    {
+                                        manual: '手动',
+                                        once: '单次',
+                                        interval: '固定间隔',
+                                        cron: 'Cron',
+                                    }[run.trigger]
+                                }
                                 {run.scheduled_for !== undefined && (
                                     <Typography
                                         variant="caption"
