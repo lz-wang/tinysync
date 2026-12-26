@@ -47,7 +47,10 @@ export default function SharePanel() {
     const [copied, setCopied] = useState<string | null>(null)
     const reload = useCallback(async () => setShares(await listShares()), [])
     useEffect(() => {
-        void reload().catch(e => {
+        const run = async () => {
+            await reload()
+        }
+        run().catch(e => {
             setLoadError(e instanceof Error ? e.message : String(e))
             toast.error(e instanceof Error ? e.message : String(e))
         })
@@ -186,9 +189,17 @@ function ShareTable({
         chosen = shares.filter(s => selected.includes(s.id)),
         all = pageRows.length > 0 && pageRows.every(s => selected.includes(s.id)),
         some = pageRows.some(s => selected.includes(s.id))
-    useEffect(() => {
+    // 数据缩减后把超出范围的页码钳回第一页：渲染期对齐，避免 effect
+    // 级联渲染。
+    const [prevClampKey, setPrevClampKey] = useState({ page, rows, count: visible.length })
+    if (
+        page !== prevClampKey.page ||
+        rows !== prevClampKey.rows ||
+        visible.length !== prevClampKey.count
+    ) {
+        setPrevClampKey({ page, rows, count: visible.length })
         if (page > Math.max(0, Math.ceil(visible.length / rows) - 1)) setPage(0)
-    }, [page, rows, visible.length])
+    }
     const toggle = (field: SortField) => {
         setSort(p => ({
             field,

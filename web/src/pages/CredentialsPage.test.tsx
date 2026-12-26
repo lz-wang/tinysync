@@ -15,11 +15,11 @@ import CredentialsPage from './CredentialsPage'
 
 // mock 整个 API 模块：页面树内对话框也引用它。
 vi.mock('../api', () => ({
-    createCredential: vi.fn(),
-    deleteCredential: vi.fn(),
-    listCredentials: vi.fn(),
-    listSources: vi.fn(),
-    updateCredential: vi.fn(),
+    createCredential: vi.fn<typeof createCredential>(),
+    deleteCredential: vi.fn<typeof deleteCredential>(),
+    listCredentials: vi.fn<typeof listCredentials>(),
+    listSources: vi.fn<typeof listSources>(),
+    updateCredential: vi.fn<typeof updateCredential>(),
 }))
 
 const mocked = vi.mocked({

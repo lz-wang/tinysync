@@ -47,7 +47,7 @@ export default function SettingsPage() {
         <Stack spacing={3} sx={{ maxWidth: 1080 }}>
             <Tabs
                 value={tab}
-                onChange={(_, value: SettingsTab) => navigate(pathFromTab(value))}
+                onChange={(_, value: SettingsTab) => void navigate(pathFromTab(value))}
                 aria-label="设置分类"
                 variant="scrollable"
                 scrollButtons="auto"

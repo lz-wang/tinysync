@@ -8,9 +8,9 @@ import JobDialog from './JobDialog'
 
 // mock 整个 API 模块：JobDialog 引用 listRegistries / createJob / updateJob。
 vi.mock('../../api', () => ({
-    createJob: vi.fn(),
-    listRegistries: vi.fn(),
-    updateJob: vi.fn(),
+    createJob: vi.fn<typeof createJob>(),
+    listRegistries: vi.fn<typeof listRegistries>(),
+    updateJob: vi.fn<typeof updateJob>(),
 }))
 
 const mocked = vi.mocked({
@@ -136,5 +136,14 @@ describe('JobDialog OCI 表单校验（R34）', () => {
         // 关闭菜单，避免弹层残留到 cleanup。
         fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
         await waitFor(() => expect(screen.queryByText('Git 仓库（规划中）')).toBeNull())
+    })
+})
+
+// 回归：autoFocus 改为 ref + effect 聚焦后，打开对话框仍聚焦名称输入。
+describe('JobDialog 焦点', () => {
+    it('打开对话框时焦点落在名称输入', async () => {
+        renderDialog()
+        const nameField = await screen.findByLabelText(/^名称/)
+        expect(document.activeElement).toBe(nameField)
     })
 })

@@ -13,7 +13,7 @@ import {
     TextField,
     Typography,
 } from '@mui/material'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import type { EmailSettingsPatch, EmailSettingsResponse, NotificationSecurity } from '../../api'
 import SecretField from '../sources/SecretField'
@@ -43,8 +43,11 @@ export default function EmailSettings({
     const [password, setPassword] = useState('')
     const [clearPassword, setClearPassword] = useState(false)
 
-    // 保存成功后 settings 刷新：表单回到「已保存」态。
-    useEffect(() => {
+    // 保存成功后 settings 刷新：表单回到「已保存」态。渲染期对齐
+    // settings 变化，避免 effect 级联渲染。
+    const [prevSettings, setPrevSettings] = useState(settings)
+    if (settings !== prevSettings) {
+        setPrevSettings(settings)
         setEnabled(settings.enabled)
         setHost(settings.host)
         setPort(String(settings.port))
@@ -54,7 +57,7 @@ export default function EmailSettings({
         setTo(settings.to.join(', '))
         setPassword('')
         setClearPassword(false)
-    }, [settings])
+    }
 
     const portNumber = Number.parseInt(port, 10)
     const portValid = Number.isInteger(portNumber) && portNumber >= 1 && portNumber <= 65535

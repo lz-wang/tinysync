@@ -75,14 +75,23 @@ export default function JobsPage() {
     const [loadError, setLoadError] = useState<string | null>(null)
     const [params, setParams] = useSearchParams()
     const [dialogOpen, setDialogOpen] = useState(false)
+    // 深链 ?create=1 直接打开创建对话框：渲染期锁存打开动作（避免
+    // effect 内 setState 级联渲染）；replace 导航不能在渲染期执行，
+    // URL 参数的清理由 effect 完成。
+    const createRequested = params.get('create') === '1'
+    const [prevCreateRequested, setPrevCreateRequested] = useState<boolean | null>(null)
+    if (prevCreateRequested === null || createRequested !== prevCreateRequested) {
+        setPrevCreateRequested(createRequested)
+        if (createRequested) setDialogOpen(true)
+    }
     useEffect(() => {
-        if (params.get('create') === '1') {
-            setDialogOpen(true)
-            const next = new URLSearchParams(params)
-            next.delete('create')
-            setParams(next, { replace: true })
+        if (!createRequested) {
+            return
         }
-    }, [params, setParams])
+        const next = new URLSearchParams(params)
+        next.delete('create')
+        setParams(next, { replace: true })
+    }, [createRequested, params, setParams])
     const [editing, setEditing] = useState<JobResponse | null>(null)
     const [deleting, setDeleting] = useState<JobResponse | null>(null)
     const [batchDeleting, setBatchDeleting] = useState<JobResponse[] | null>(null)
@@ -119,7 +128,10 @@ export default function JobsPage() {
         setJobs(nextJobs)
     }, [])
     useEffect(() => {
-        void reload().catch(e => {
+        const run = async () => {
+            await reload()
+        }
+        run().catch(e => {
             setLoadError(e instanceof Error ? e.message : String(e))
             toast.error(e instanceof Error ? e.message : String(e))
         })
@@ -408,10 +420,22 @@ function JobTable({
         () => visible.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage),
         [page, rowsPerPage, visible],
     )
-    useEffect(() => {
+    // 数据缩减后把超出范围的页码钳回最后一页：渲染期对齐，避免 effect
+    // 级联渲染。
+    const [prevClampKey, setPrevClampKey] = useState({
+        page,
+        rowsPerPage,
+        count: visible.length,
+    })
+    if (
+        page !== prevClampKey.page ||
+        rowsPerPage !== prevClampKey.rowsPerPage ||
+        visible.length !== prevClampKey.count
+    ) {
+        setPrevClampKey({ page, rowsPerPage, count: visible.length })
         const lastPage = Math.max(0, Math.ceil(visible.length / rowsPerPage) - 1)
         if (page > lastPage) setPage(lastPage)
-    }, [page, rowsPerPage, visible.length])
+    }
     const chosen = jobs.filter(job => selected.includes(job.id))
     const allVisible = paginated.length > 0 && paginated.every(job => selected.includes(job.id))
     const someVisible = paginated.some(job => selected.includes(job.id))

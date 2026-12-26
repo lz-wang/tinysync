@@ -27,7 +27,7 @@ import {
     useMediaQuery,
     useTheme,
 } from '@mui/material'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 
 import { useAuth } from '../features/auth/AuthProvider'
@@ -183,9 +183,12 @@ export default function AppShell() {
     const auth = useAuth()
     const { preference, setPreference } = useColorMode()
     const [mobileOpen, setMobileOpen] = useState(false)
-    useEffect(() => {
+    // 切到桌面断点时收起移动端抽屉：渲染期对齐，避免 effect 级联渲染。
+    const [prevDesktop, setPrevDesktop] = useState(desktop)
+    if (desktop !== prevDesktop) {
+        setPrevDesktop(desktop)
         if (desktop) setMobileOpen(false)
-    }, [desktop])
+    }
     const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null)
     const [collapsed, setCollapsed] = useState(
         () => window.localStorage.getItem(collapseKey) === '1',
@@ -214,13 +217,13 @@ export default function AppShell() {
             })
     }, [collapsed, reduce])
     const go = (to: string) => {
-        navigate(to)
+        void navigate(to)
         setMobileOpen(false)
     }
     const signOut = async () => {
         setMenuAnchor(null)
         await auth.logout()
-        navigate('/login', { replace: true })
+        void navigate('/login', { replace: true })
     }
     const current =
         items.find(item => item.to !== '/' && location.pathname.startsWith(item.to)) ?? items[0]

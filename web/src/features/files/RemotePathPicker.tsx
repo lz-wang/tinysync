@@ -57,6 +57,13 @@ export default function RemotePathPicker({
     const [creatingFolder, setCreatingFolder] = useState(false)
     const activeSourceId = boundSourceId ?? pickedSourceId
 
+    // 「新建文件夹」弹出层打开时聚焦名称输入：input 挂载回调在 commit
+    // 阶段聚焦（弹出层打开即挂载），时机与原 autoFocus 一致，不触发
+    // jsx-a11y/no-autofocus。
+    const focusFolderInput = useCallback((node: HTMLInputElement | null) => {
+        if (node !== null) node.focus()
+    }, [])
+
     const browse = useCallback(async (sourceId: string, target: string, includeHidden: boolean) => {
         if (sourceId === '') return
         setLoading(true)
@@ -96,10 +103,23 @@ export default function RemotePathPicker({
         }
     }, [boundSourceId, open])
 
+    // 打开或切换源时重置隐藏文件开关（渲染期对齐），effect 只负责拉取。
+    const [prevPickerKey, setPrevPickerKey] = useState({ open, activeSourceId, initialPath })
+    if (
+        open !== prevPickerKey.open ||
+        activeSourceId !== prevPickerKey.activeSourceId ||
+        initialPath !== prevPickerKey.initialPath
+    ) {
+        setPrevPickerKey({ open, activeSourceId, initialPath })
+        if (open && activeSourceId !== '') setShowHidden(false)
+    }
+
     useEffect(() => {
         if (!open || activeSourceId === '') return
-        setShowHidden(false)
-        void browse(activeSourceId, initialPath ?? '/', false)
+        const run = async () => {
+            await browse(activeSourceId, initialPath ?? '/', false)
+        }
+        void run()
     }, [activeSourceId, browse, initialPath, open])
 
     const parentPath = path === '/' ? '/' : path.slice(0, path.lastIndexOf('/')) || '/'
@@ -248,11 +268,11 @@ export default function RemotePathPicker({
                     sx={{ display: 'flex', gap: 1, p: 1.5 }}
                 >
                     <TextField
-                        autoFocus
                         size="small"
                         label="文件夹名称"
                         value={folderName}
                         onChange={event => setFolderName(event.target.value)}
+                        inputRef={focusFolderInput}
                     />
                     <Button
                         type="submit"

@@ -10,7 +10,7 @@ import {
     ListItemText,
     Typography,
 } from '@mui/material'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import { type CredentialResponse, deleteCredential, type SourceResponse } from '../../api'
 
@@ -34,12 +34,15 @@ export default function DeleteCredentialDialog({
     const [deleting, setDeleting] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
-    useEffect(() => {
+    // 打开（待删目标变化）时重置本地状态：渲染期对齐，避免 effect 级联渲染。
+    const [prevCredential, setPrevCredential] = useState(credential)
+    if (credential !== prevCredential) {
+        setPrevCredential(credential)
         if (credential !== null) {
             setDeleting(false)
             setError(null)
         }
-    }, [credential])
+    }
 
     const referencing =
         credential === null

@@ -9,11 +9,11 @@ import SourcesPage from './SourcesPage'
 
 // mock 整个 API 模块：页面树内 SourceDialog / DeleteSourceDialog 也引用它。
 vi.mock('../api', () => ({
-    deleteSource: vi.fn(),
-    listJobs: vi.fn(),
-    listSources: vi.fn(),
-    testSource: vi.fn(),
-    updateSource: vi.fn(),
+    deleteSource: vi.fn<typeof deleteSource>(),
+    listJobs: vi.fn<typeof listJobs>(),
+    listSources: vi.fn<typeof listSources>(),
+    testSource: vi.fn<typeof testSource>(),
+    updateSource: vi.fn<typeof updateSource>(),
 }))
 
 const mocked = vi.mocked({

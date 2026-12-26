@@ -1,5 +1,5 @@
 import { Alert, Box, Button, Dialog, DialogContent, DialogTitle, Typography } from '@mui/material'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import { copyText } from '../../app/clipboard'
 
@@ -15,11 +15,14 @@ interface RawTokenDialogProps {
 export default function RawTokenDialog({ token, onClose }: RawTokenDialogProps) {
     const [copied, setCopied] = useState(false)
 
-    useEffect(() => {
+    // 打开（新 token 到来）时重置复制标记：渲染期对齐，避免 effect 级联渲染。
+    const [prevToken, setPrevToken] = useState(token)
+    if (token !== prevToken) {
+        setPrevToken(token)
         if (token !== null) {
             setCopied(false)
         }
-    }, [token])
+    }
 
     const handleCopy = async () => {
         if (token === null) {

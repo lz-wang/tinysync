@@ -60,10 +60,17 @@ export default function HistoryPage() {
             .then(setJobs)
             .catch(() => toast.error('无法加载任务筛选项'))
     }, [toast])
-    useEffect(() => {
-        let cancelled = false
+    // 查询条件变化时先清空旧数据与错误（渲染期对齐），effect 只负责拉取。
+    // toast 来自 useMemo 的稳定引用，不参与 key。
+    const queryKey = `${page}|${kindFilter}|${job}|${status}|${from}|${until}`
+    const [prevQueryKey, setPrevQueryKey] = useState(queryKey)
+    if (queryKey !== prevQueryKey) {
+        setPrevQueryKey(queryKey)
         setError(null)
         setRuns(null)
+    }
+    useEffect(() => {
+        let cancelled = false
         if (invalid) return
         const end = new Date(`${until}T00:00:00`)
         end.setDate(end.getDate() + 1)

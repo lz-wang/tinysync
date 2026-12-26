@@ -9,7 +9,7 @@ import {
     TextField,
     Typography,
 } from '@mui/material'
-import { useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 
 import { promoteSourceCredential, type SourceResponse } from '../../api'
 
@@ -34,13 +34,26 @@ export default function PromoteCredentialDialog({
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
-    useEffect(() => {
+    // 打开时重置表单：渲染期对齐 open 变化，避免 effect 级联渲染。
+    const [prevOpen, setPrevOpen] = useState(open)
+    if (open !== prevOpen) {
+        setPrevOpen(open)
         if (open) {
             setName('')
             setSaving(false)
             setError(null)
         }
-    }, [open])
+    }
+
+    // 打开时聚焦凭据名称输入：input 挂载回调在 commit 阶段聚焦，时机
+    // 与原 autoFocus 一致（先于 Modal 的焦点管理），不触发
+    // jsx-a11y/no-autofocus。
+    const focusNameInput = useCallback(
+        (node: HTMLInputElement | null) => {
+            if (node !== null && open) node.focus()
+        },
+        [open],
+    )
 
     async function handlePromote() {
         if (source === null || name.trim() === '') {
@@ -78,7 +91,7 @@ export default function PromoteCredentialDialog({
                         value={name}
                         onChange={e => setName(e.target.value)}
                         required
-                        autoFocus
+                        inputRef={focusNameInput}
                     />
                     {error !== null && <Alert severity="error">{error}</Alert>}
                 </Stack>

@@ -62,9 +62,13 @@ export default function ImagesPage() {
         }
     }, [toast])
     useEffect(() => {
-        if (tab === 'status') {
-            void reload()
+        if (tab !== 'status') {
+            return
         }
+        const run = async () => {
+            await reload()
+        }
+        void run()
     }, [tab, reload])
 
     const jobOptions = useMemo(

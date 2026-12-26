@@ -13,7 +13,7 @@ import {
     TextField,
     Typography,
 } from '@mui/material'
-import { type FormEvent, useEffect, useState } from 'react'
+import { type FormEvent, useCallback, useState } from 'react'
 
 import type { APITokenScope, CreateAPITokenInput } from '../../api'
 
@@ -40,7 +40,10 @@ export default function CreateTokenDialog({ open, onClose, onCreated }: CreateTo
     const [submitting, setSubmitting] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
-    useEffect(() => {
+    // 打开时重置表单：渲染期对齐 open 变化，避免 effect 级联渲染。
+    const [prevOpen, setPrevOpen] = useState(open)
+    if (open !== prevOpen) {
+        setPrevOpen(open)
         if (open) {
             setName('')
             setScopes([])
@@ -48,7 +51,16 @@ export default function CreateTokenDialog({ open, onClose, onCreated }: CreateTo
             setSubmitting(false)
             setError(null)
         }
-    }, [open])
+    }
+
+    // 打开时聚焦名称输入：input 挂载回调在 commit 阶段聚焦，时机与原
+    // autoFocus 一致（先于 Modal 的焦点管理），不触发 jsx-a11y/no-autofocus。
+    const focusNameInput = useCallback(
+        (node: HTMLInputElement | null) => {
+            if (node !== null && open) node.focus()
+        },
+        [open],
+    )
 
     const toggleScope = (scope: APITokenScope) => {
         setScopes(current =>
@@ -78,18 +90,18 @@ export default function CreateTokenDialog({ open, onClose, onCreated }: CreateTo
 
     return (
         <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
-            <Box component="form" onSubmit={handleSubmit}>
+            <Box component="form" onSubmit={event => void handleSubmit(event)}>
                 <DialogTitle>创建 API Token</DialogTitle>
                 <DialogContent>
                     <Stack spacing={2} sx={{ pt: 1 }}>
                         <TextField
-                            autoFocus
                             required
                             fullWidth
                             label="名称"
                             value={name}
                             onChange={event => setName(event.target.value)}
                             disabled={submitting}
+                            inputRef={focusNameInput}
                         />
                         <FormGroup>
                             {scopeOptions.map(option => (

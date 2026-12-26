@@ -26,17 +26,17 @@ import JobsPage from './JobsPage'
 // mock 整个 API 模块：页面树内 JobDialog / DeleteJobDialog 也引用它。
 // 类型判别守卫是纯函数，直接给真实实现。
 vi.mock('../api', () => ({
-    cancelRun: vi.fn(),
-    createJob: vi.fn(),
-    deleteJob: vi.fn(),
-    fetchJobStatus: vi.fn(),
-    getRun: vi.fn(),
+    cancelRun: vi.fn<typeof cancelRun>(),
+    createJob: vi.fn<typeof createJob>(),
+    deleteJob: vi.fn<typeof deleteJob>(),
+    fetchJobStatus: vi.fn<typeof fetchJobStatus>(),
+    getRun: vi.fn<typeof getRun>(),
     isFileJobConfig: (config: unknown) =>
         typeof config === 'object' && config !== null && 'source_id' in config,
-    listJobs: vi.fn(),
-    listSources: vi.fn(),
-    runJob: vi.fn(),
-    updateJob: vi.fn(),
+    listJobs: vi.fn<typeof listJobs>(),
+    listSources: vi.fn<typeof listSources>(),
+    runJob: vi.fn<typeof runJob>(),
+    updateJob: vi.fn<typeof updateJob>(),
 }))
 
 const mocked = vi.mocked({
@@ -217,8 +217,8 @@ it('手机端更多操作抽屉显示编辑和删除', async () => {
     vi.stubGlobal('matchMedia', (media: string) => ({
         media,
         matches: media.includes('1150px'),
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
+        addEventListener: vi.fn<() => void>(),
+        removeEventListener: vi.fn<() => void>(),
     }))
     try {
         renderPage()

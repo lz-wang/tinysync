@@ -20,7 +20,7 @@ import {
     TextField,
     Typography,
 } from '@mui/material'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import {
     type CredentialResponse,
@@ -153,164 +153,188 @@ export default function SourceDialog({ open, source, onClose, onSaved }: SourceD
     const [secretsDirty, setSecretsDirty] = useState<Set<SecretKey>>(new Set())
     const [secretsCleared, setSecretsCleared] = useState<Set<SecretKey>>(new Set())
 
+    // 打开或编辑目标变化时重置表单：渲染期对齐 prop 变更，避免 effect
+    // 级联渲染。prevDialogKey 初始为 null 保证首渲染必对齐一次，等价于
+    // 原 effect 的挂载即执行。
+    const [prevDialogKey, setPrevDialogKey] = useState<{
+        open: boolean
+        source: SourceResponse | null
+    } | null>(null)
+    if (prevDialogKey === null || open !== prevDialogKey.open || source !== prevDialogKey.source) {
+        setPrevDialogKey({ open, source })
+        if (open) {
+            setName(source?.name ?? '')
+            setType(source?.type ?? 'webdav')
+            setEnabled(source?.enabled ?? true)
+            setLocal({ root: source?.type === 'local' ? (source.config as LocalConfig).root : '' })
+            setLocalPickerOpen(false)
+            setWebdav({
+                endpoint:
+                    source?.type === 'webdav'
+                        ? ((source.config as WebDAVConfig).endpoint ?? '')
+                        : '',
+                remote_root:
+                    source?.type === 'webdav'
+                        ? ((source.config as WebDAVConfig).remote_root ?? '/')
+                        : '/',
+                username:
+                    source?.type === 'webdav'
+                        ? ((source.config as WebDAVConfig).username ?? '')
+                        : '',
+            })
+            setS3(
+                source?.type === 's3'
+                    ? (() => {
+                          const cfg = source.config as S3Config
+                          return {
+                              endpoint: cfg.endpoint ?? '',
+                              region: cfg.region ?? '',
+                              bucket: cfg.bucket ?? '',
+                              prefix: cfg.prefix ?? '',
+                              path_style: cfg.path_style ?? true,
+                              access_key: cfg.access_key ?? '',
+                          }
+                      })()
+                    : {
+                          endpoint: '',
+                          region: '',
+                          bucket: '',
+                          prefix: '',
+                          path_style: true,
+                          access_key: '',
+                      },
+            )
+            setSftp(
+                source?.type === 'sftp'
+                    ? (() => {
+                          const cfg = source.config as SFTPConfig
+                          return {
+                              host: cfg.host ?? '',
+                              port: cfg.port ?? 22,
+                              username: cfg.username ?? '',
+                              remote_root: cfg.remote_root ?? '',
+                              auth_method: cfg.auth_method ?? 'password',
+                              host_key_fingerprint: cfg.host_key_fingerprint ?? '',
+                              credential_id: cfg.credential_id ?? '',
+                          }
+                      })()
+                    : {
+                          host: '',
+                          port: 22,
+                          username: '',
+                          remote_root: '',
+                          auth_method: 'password',
+                          host_key_fingerprint: '',
+                          credential_id: '',
+                      },
+            )
+            setSmb(
+                source?.type === 'smb'
+                    ? (() => {
+                          const cfg = source.config as SMBConfig
+                          return {
+                              host: cfg.host ?? '',
+                              port: cfg.port ?? 445,
+                              share: cfg.share ?? '',
+                              remote_root: cfg.remote_root ?? '/',
+                              username: cfg.username ?? '',
+                              domain: cfg.domain ?? '',
+                              signing: cfg.signing ?? 'required',
+                          }
+                      })()
+                    : {
+                          host: '',
+                          port: 445,
+                          share: '',
+                          remote_root: '/',
+                          username: '',
+                          domain: '',
+                          signing: 'required',
+                      },
+            )
+            // 私钥来源按现有引用态初始化；凭据列表在打开时加载。
+            setKeySource(
+                source?.type === 'sftp' && (source.config as SFTPConfig).credential_id
+                    ? 'credential'
+                    : 'inline',
+            )
+            setGithub(
+                source?.type === 'github_release'
+                    ? (() => {
+                          const cfg = source.config as GitHubReleaseConfig
+                          return {
+                              repository: cfg.repository ?? '',
+                              release_policy: cfg.release_policy ?? 'latest',
+                              tag: cfg.tag ?? '',
+                              recent_count: cfg.recent_count ?? 0,
+                              include_prereleases: cfg.include_prereleases ?? false,
+                              verify_sha256: cfg.verify_sha256 ?? 'if_available',
+                          }
+                      })()
+                    : {
+                          repository: '',
+                          release_policy: 'latest',
+                          tag: '',
+                          recent_count: 0,
+                          include_prereleases: false,
+                          verify_sha256: 'if_available',
+                      },
+            )
+            setHttp(
+                source?.type === 'http'
+                    ? (() => {
+                          const cfg = source.config as HTTPConfig
+                          return {
+                              base_url: cfg.base_url ?? '',
+                              listing_mode: cfg.listing_mode ?? 'auto',
+                              auth_method: cfg.auth_method ?? 'none',
+                              username: cfg.username ?? '',
+                              caddy_file_limit: cfg.caddy_file_limit ?? 10000,
+                          }
+                      })()
+                    : {
+                          base_url: '',
+                          listing_mode: 'auto',
+                          auth_method: 'none',
+                          username: '',
+                          caddy_file_limit: 10000,
+                      },
+            )
+            setSecrets({
+                'webdav.password': '',
+                's3.secret_key': '',
+                'sftp.password': '',
+                'sftp.private_key': '',
+                'sftp.passphrase': '',
+                'smb.password': '',
+                'github.token': '',
+                'http.password': '',
+                'http.token': '',
+            })
+            setSecretsDirty(new Set())
+            setSecretsCleared(new Set())
+            setSaving(false)
+            setChecking(false)
+            setError(null)
+        }
+    }
+
+    // 对话框切换 / 卸载时让在途连接检查过期：只递增 ref，不含 setState。
     useEffect(() => {
         checkRequest.current += 1
-        if (!open) {
-            return
-        }
-        setName(source?.name ?? '')
-        setType(source?.type ?? 'webdav')
-        setEnabled(source?.enabled ?? true)
-        setLocal({ root: source?.type === 'local' ? (source.config as LocalConfig).root : '' })
-        setLocalPickerOpen(false)
-        setWebdav({
-            endpoint:
-                source?.type === 'webdav' ? ((source.config as WebDAVConfig).endpoint ?? '') : '',
-            remote_root:
-                source?.type === 'webdav'
-                    ? ((source.config as WebDAVConfig).remote_root ?? '/')
-                    : '/',
-            username:
-                source?.type === 'webdav' ? ((source.config as WebDAVConfig).username ?? '') : '',
-        })
-        setS3(
-            source?.type === 's3'
-                ? (() => {
-                      const cfg = source.config as S3Config
-                      return {
-                          endpoint: cfg.endpoint ?? '',
-                          region: cfg.region ?? '',
-                          bucket: cfg.bucket ?? '',
-                          prefix: cfg.prefix ?? '',
-                          path_style: cfg.path_style ?? true,
-                          access_key: cfg.access_key ?? '',
-                      }
-                  })()
-                : {
-                      endpoint: '',
-                      region: '',
-                      bucket: '',
-                      prefix: '',
-                      path_style: true,
-                      access_key: '',
-                  },
-        )
-        setSftp(
-            source?.type === 'sftp'
-                ? (() => {
-                      const cfg = source.config as SFTPConfig
-                      return {
-                          host: cfg.host ?? '',
-                          port: cfg.port ?? 22,
-                          username: cfg.username ?? '',
-                          remote_root: cfg.remote_root ?? '',
-                          auth_method: cfg.auth_method ?? 'password',
-                          host_key_fingerprint: cfg.host_key_fingerprint ?? '',
-                          credential_id: cfg.credential_id ?? '',
-                      }
-                  })()
-                : {
-                      host: '',
-                      port: 22,
-                      username: '',
-                      remote_root: '',
-                      auth_method: 'password',
-                      host_key_fingerprint: '',
-                      credential_id: '',
-                  },
-        )
-        setSmb(
-            source?.type === 'smb'
-                ? (() => {
-                      const cfg = source.config as SMBConfig
-                      return {
-                          host: cfg.host ?? '',
-                          port: cfg.port ?? 445,
-                          share: cfg.share ?? '',
-                          remote_root: cfg.remote_root ?? '/',
-                          username: cfg.username ?? '',
-                          domain: cfg.domain ?? '',
-                          signing: cfg.signing ?? 'required',
-                      }
-                  })()
-                : {
-                      host: '',
-                      port: 445,
-                      share: '',
-                      remote_root: '/',
-                      username: '',
-                      domain: '',
-                      signing: 'required',
-                  },
-        )
-        // 私钥来源按现有引用态初始化；凭据列表在打开时加载。
-        setKeySource(
-            source?.type === 'sftp' && (source.config as SFTPConfig).credential_id
-                ? 'credential'
-                : 'inline',
-        )
-        setGithub(
-            source?.type === 'github_release'
-                ? (() => {
-                      const cfg = source.config as GitHubReleaseConfig
-                      return {
-                          repository: cfg.repository ?? '',
-                          release_policy: cfg.release_policy ?? 'latest',
-                          tag: cfg.tag ?? '',
-                          recent_count: cfg.recent_count ?? 0,
-                          include_prereleases: cfg.include_prereleases ?? false,
-                          verify_sha256: cfg.verify_sha256 ?? 'if_available',
-                      }
-                  })()
-                : {
-                      repository: '',
-                      release_policy: 'latest',
-                      tag: '',
-                      recent_count: 0,
-                      include_prereleases: false,
-                      verify_sha256: 'if_available',
-                  },
-        )
-        setHttp(
-            source?.type === 'http'
-                ? (() => {
-                      const cfg = source.config as HTTPConfig
-                      return {
-                          base_url: cfg.base_url ?? '',
-                          listing_mode: cfg.listing_mode ?? 'auto',
-                          auth_method: cfg.auth_method ?? 'none',
-                          username: cfg.username ?? '',
-                          caddy_file_limit: cfg.caddy_file_limit ?? 10000,
-                      }
-                  })()
-                : {
-                      base_url: '',
-                      listing_mode: 'auto',
-                      auth_method: 'none',
-                      username: '',
-                      caddy_file_limit: 10000,
-                  },
-        )
-        setSecrets({
-            'webdav.password': '',
-            's3.secret_key': '',
-            'sftp.password': '',
-            'sftp.private_key': '',
-            'sftp.passphrase': '',
-            'smb.password': '',
-            'github.token': '',
-            'http.password': '',
-            'http.token': '',
-        })
-        setSecretsDirty(new Set())
-        setSecretsCleared(new Set())
-        setSaving(false)
-        setChecking(false)
-        setError(null)
         return () => {
             checkRequest.current += 1
         }
     }, [open, source])
+
+    // 打开时聚焦名称输入：input 挂载回调在 commit 阶段聚焦，时机与原
+    // autoFocus 一致（先于 Modal 的焦点管理），不触发 jsx-a11y/no-autofocus。
+    const focusNameInput = useCallback(
+        (node: HTMLInputElement | null) => {
+            if (node !== null && open) node.focus()
+        },
+        [open],
+    )
 
     // 凭据库选项：SFTP 表单打开时加载；失败按空列表降级（选择器内
     // 提示先建凭据）。
@@ -675,7 +699,7 @@ export default function SourceDialog({ open, source, onClose, onSaved }: SourceD
                         value={name}
                         onChange={e => setName(e.target.value)}
                         required
-                        autoFocus
+                        inputRef={focusNameInput}
                     />
                     <FormControl fullWidth>
                         <InputLabel id="source-type-label">类型</InputLabel>

@@ -7,8 +7,8 @@ import RegistryDialog from './RegistryDialog'
 
 // mock 整个 API 模块：RegistryDialog 引用 createRegistry / updateRegistry。
 vi.mock('../../api', () => ({
-    createRegistry: vi.fn(),
-    updateRegistry: vi.fn(),
+    createRegistry: vi.fn<typeof createRegistry>(),
+    updateRegistry: vi.fn<typeof updateRegistry>(),
 }))
 
 const mocked = vi.mocked({

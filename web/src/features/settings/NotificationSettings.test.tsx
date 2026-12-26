@@ -9,9 +9,9 @@ import NotificationSettings from './NotificationSettings'
 
 // mock API 模块：组件只依赖这三个函数。
 vi.mock('../../api', () => ({
-    fetchNotificationSettings: vi.fn(),
-    testNotification: vi.fn(),
-    updateNotificationSettings: vi.fn(),
+    fetchNotificationSettings: vi.fn<typeof fetchNotificationSettings>(),
+    testNotification: vi.fn<typeof testNotification>(),
+    updateNotificationSettings: vi.fn<typeof updateNotificationSettings>(),
 }))
 
 const mocked = vi.mocked({

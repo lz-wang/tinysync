@@ -49,7 +49,10 @@ export default function TokensPage() {
     }, [toast])
 
     useEffect(() => {
-        void refresh()
+        const run = async () => {
+            await refresh()
+        }
+        void run()
     }, [refresh])
 
     const handleCreate = async (input: CreateAPITokenInput): Promise<void> => {

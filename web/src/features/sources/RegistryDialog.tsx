@@ -13,7 +13,7 @@ import {
     TextField,
     Tooltip,
 } from '@mui/material'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import {
     type CreateRegistryInput,
@@ -120,15 +120,28 @@ export default function RegistryDialog({
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
-    useEffect(() => {
-        if (!open) {
-            return
+    // 打开或编辑目标变化时重置表单：渲染期对齐 prop 变化，避免 effect
+    // 级联渲染。prevDialogKey 初始为 null 保证首渲染必对齐一次，等价于
+    // 原 effect 的挂载即执行。
+    const [prevDialogKey, setPrevDialogKey] = useState<{
+        open: boolean
+        registry: RegistryResponse | null
+        createKind: RegistryKind
+    } | null>(null)
+    if (
+        prevDialogKey === null ||
+        open !== prevDialogKey.open ||
+        registry !== prevDialogKey.registry ||
+        createKind !== prevDialogKey.createKind
+    ) {
+        setPrevDialogKey({ open, registry, createKind })
+        if (open) {
+            setForm(initialState(registry, createKind))
+            setErrors({})
+            setSaving(false)
+            setError(null)
         }
-        setForm(initialState(registry, createKind))
-        setErrors({})
-        setSaving(false)
-        setError(null)
-    }, [open, registry, createKind])
+    }
 
     const setField = <K extends keyof RegistryFormState>(key: K, value: RegistryFormState[K]) => {
         setForm(prev => ({ ...prev, [key]: value }))

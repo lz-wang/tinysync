@@ -119,10 +119,20 @@ export default function ReadOnlyFileManager({
         [load, path, resourceId, toast],
     )
 
-    useEffect(() => {
+    // 目录 / 资源变化时先清空旧条目（渲染期对齐，fetchPage 身份即查询
+    // 依赖），effect 只负责拉取。
+    const [prevFetchPage, setPrevFetchPage] = useState(() => fetchPage)
+    if (fetchPage !== prevFetchPage) {
+        setPrevFetchPage(fetchPage)
         setEntries([])
         setNextCursor('')
-        void fetchPage()
+    }
+
+    useEffect(() => {
+        const run = async () => {
+            await fetchPage()
+        }
+        void run()
     }, [fetchPage])
 
     const openDirectory = (nextPath: string) => onPathChange(nextPath)

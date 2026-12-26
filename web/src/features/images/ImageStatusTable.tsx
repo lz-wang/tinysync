@@ -18,7 +18,7 @@ import {
     Tooltip,
     Typography,
 } from '@mui/material'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link as RouterLink } from 'react-router-dom'
 
 import { type ImageListItemResponse, runJob } from '../../api'
@@ -63,10 +63,12 @@ export function ImageStatusTable({
         () => images.filter(item => selected.includes(keyFor(item))),
         [images, selected],
     )
-    // 列表刷新后清掉已消失行的选中态。
-    useEffect(() => {
+    // 列表刷新后清掉已消失行的选中态：渲染期对齐，避免 effect 级联渲染。
+    const [prevImages, setPrevImages] = useState(images)
+    if (images !== prevImages) {
+        setPrevImages(images)
         setSelected(prev => prev.filter(key => images.some(item => keyFor(item) === key)))
-    }, [images])
+    }
     const allSelected = images.length > 0 && images.every(item => selected.includes(keyFor(item)))
     const sortableLabel = (label: string, field: ImageSortField) => (
         <TableSortLabel

@@ -66,6 +66,13 @@ export function RunDetail({ runId, onClose }: { runId: string | undefined; onClo
     const [canceling, setCanceling] = useState(false)
     const running = run?.status === 'running'
 
+    // runId 变化时先清空旧数据与错误（渲染期对齐），effect 只负责拉取。
+    const [prevRunId, setPrevRunId] = useState(runId)
+    if (runId !== prevRunId) {
+        setPrevRunId(runId)
+        setError(null)
+        setRun(null)
+    }
     useEffect(() => {
         let cancelled = false
         async function load() {
@@ -81,8 +88,6 @@ export function RunDetail({ runId, onClose }: { runId: string | undefined; onClo
             setItems(detail.items)
             setItemTotal(detail.total)
         }
-        setError(null)
-        setRun(null)
         load().catch(e => {
             if (!cancelled) {
                 const message = e instanceof Error ? e.message : String(e)

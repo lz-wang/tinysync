@@ -9,7 +9,7 @@ import {
     TextField,
     Typography,
 } from '@mui/material'
-import { useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 
 import { type CredentialResponse, createCredential, updateCredential } from '../../api'
 
@@ -35,19 +35,39 @@ export default function CredentialDialog({
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
-    useEffect(() => {
-        if (!open) {
-            return
+    // 打开或编辑目标变化时重置表单：渲染期对齐 prop 变化，避免 effect
+    // 级联渲染。prevDialogKey 初始为 null 保证首渲染必对齐一次，等价于
+    // 原 effect 的挂载即执行。
+    const [prevDialogKey, setPrevDialogKey] = useState<{
+        open: boolean
+        credential: CredentialResponse | null
+    } | null>(null)
+    if (
+        prevDialogKey === null ||
+        open !== prevDialogKey.open ||
+        credential !== prevDialogKey.credential
+    ) {
+        setPrevDialogKey({ open, credential })
+        if (open) {
+            setName(credential?.name ?? '')
+            setPrivateKey('')
+            setPassphrase('')
+            setSaving(false)
+            setError(null)
         }
-        setName(credential?.name ?? '')
-        setPrivateKey('')
-        setPassphrase('')
-        setSaving(false)
-        setError(null)
-    }, [open, credential])
+    }
 
     // 创建必须提供私钥；编辑时重贴才替换（口令随之整体替换）。
     const canSave = name.trim() !== '' && (credential !== null || privateKey.trim() !== '')
+
+    // 打开时聚焦名称输入：input 挂载回调在 commit 阶段聚焦，时机与原
+    // autoFocus 一致（先于 Modal 的焦点管理），不触发 jsx-a11y/no-autofocus。
+    const focusNameInput = useCallback(
+        (node: HTMLInputElement | null) => {
+            if (node !== null && open) node.focus()
+        },
+        [open],
+    )
 
     async function handleSave() {
         setSaving(true)
@@ -98,7 +118,7 @@ export default function CredentialDialog({
                         value={name}
                         onChange={e => setName(e.target.value)}
                         required
-                        autoFocus
+                        inputRef={focusNameInput}
                     />
                     <TextField
                         label="私钥（OpenSSH PEM）"

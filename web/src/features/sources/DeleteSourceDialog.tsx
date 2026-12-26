@@ -7,7 +7,7 @@ import {
     DialogTitle,
     Typography,
 } from '@mui/material'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import { deleteSource, type SourceResponse } from '../../api'
 
@@ -28,12 +28,15 @@ export default function DeleteSourceDialog({
     const [deleting, setDeleting] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
-    useEffect(() => {
+    // 打开（待删目标变化）时重置本地状态：渲染期对齐，避免 effect 级联渲染。
+    const [prevSource, setPrevSource] = useState(source)
+    if (source !== prevSource) {
+        setPrevSource(source)
         if (source !== null) {
             setDeleting(false)
             setError(null)
         }
-    }, [source])
+    }
 
     async function handleDelete() {
         if (source === null) {

@@ -1,12 +1,12 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { listLocalDirectoriesWithOptions } from '../../api'
+import { createLocalDirectory, listLocalDirectoriesWithOptions } from '../../api'
 import LocalDirectoryPicker from './LocalDirectoryPicker'
 
 vi.mock('../../api', () => ({
-    listLocalDirectoriesWithOptions: vi.fn(),
-    createLocalDirectory: vi.fn(),
+    listLocalDirectoriesWithOptions: vi.fn<typeof listLocalDirectoriesWithOptions>(),
+    createLocalDirectory: vi.fn<typeof createLocalDirectory>(),
 }))
 
 const listDirectories = vi.mocked(listLocalDirectoriesWithOptions)
@@ -34,7 +34,7 @@ describe('LocalDirectoryPicker 原生上级路径', () => {
         listDirectories
             .mockResolvedValueOnce({ path, parent, directories: [] })
             .mockResolvedValueOnce({ path: parent, directories: [] })
-        const onPick = vi.fn()
+        const onPick = vi.fn<(path: string) => void>()
         render(<LocalDirectoryPicker open initialPath={path} onClose={() => {}} onPick={onPick} />)
         fireEvent.click(await screen.findByRole('button', { name: '上级目录' }))
         await waitFor(() => expect(listDirectories).toHaveBeenLastCalledWith(parent, false))
@@ -58,5 +58,19 @@ describe('LocalDirectoryPicker 原生上级路径', () => {
         await waitFor(() =>
             expect(listDirectories).toHaveBeenLastCalledWith('/data/archive', false),
         )
+    })
+})
+
+// 回归：autoFocus 改为 ref + effect 聚焦后，「新建文件夹」弹出层打开
+// 仍聚焦文件夹名称输入。
+describe('LocalDirectoryPicker 新建文件夹焦点', () => {
+    it('弹出层打开时焦点落在文件夹名称输入', async () => {
+        listDirectories.mockResolvedValue({ path: '/home', parent: '/', directories: [] })
+        render(
+            <LocalDirectoryPicker open initialPath="/home" onClose={() => {}} onPick={() => {}} />,
+        )
+        fireEvent.click(await screen.findByRole('button', { name: '新建文件夹' }))
+        const folderField = await screen.findByLabelText('文件夹名称')
+        expect(document.activeElement).toBe(folderField)
     })
 })

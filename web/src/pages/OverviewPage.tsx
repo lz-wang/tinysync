@@ -117,7 +117,9 @@ export default function OverviewPage() {
                         : null,
             })
         }
-        reload.current = load
+        reload.current = () => {
+            void load()
+        }
         load().catch(() => {
             if (!cancelled) {
                 setData({

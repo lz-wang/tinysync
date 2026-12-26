@@ -92,7 +92,9 @@ export default function SharedBrowsePage() {
         [entries],
     )
     const navigateTo = useCallback(
-        (nextPath: string) => navigate(sharedBrowsePath(slug, nextPath)),
+        (nextPath: string) => {
+            void navigate(sharedBrowsePath(slug, nextPath))
+        },
         [navigate, slug],
     )
     return (

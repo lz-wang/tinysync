@@ -32,7 +32,7 @@ import {
     Tooltip,
     Typography,
 } from '@mui/material'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 
 import {
     type ImageInspectResponse,
@@ -193,11 +193,14 @@ export function RemoteImagesPanel({ onAddToTask }: RemoteImagesPanelProps) {
         return tabs
     }, [inspectData, platformInspectData])
 
-    useEffect(() => {
+    // tab 数缩减后把越界下标钳回第一个：渲染期对齐，避免 effect 级联渲染。
+    const [prevTabCount, setPrevTabCount] = useState(codeTabs.length)
+    if (codeTabs.length !== prevTabCount) {
+        setPrevTabCount(codeTabs.length)
         if (activeCodeTab >= codeTabs.length) {
             setActiveCodeTab(0)
         }
-    }, [activeCodeTab, codeTabs.length])
+    }
 
     const loadInspect = async (targetRepo: string, tag: string) => {
         const seq = ++inspectSeq.current
@@ -960,7 +963,7 @@ function JsonViewer({ code }: { code: string }) {
             <Tooltip title={copied ? '已复制' : '复制'}>
                 <IconButton
                     size="small"
-                    onClick={handleCopy}
+                    onClick={() => void handleCopy()}
                     sx={{ position: 'absolute', top: 8, right: 8, zIndex: 1 }}
                 >
                     <ContentCopyOutlinedIcon fontSize="small" />

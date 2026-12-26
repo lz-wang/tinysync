@@ -11,9 +11,12 @@ import type {
 import {
     checkSFTPSource,
     createLocalDirectory,
+    createRemoteDirectory,
     createSource,
     listCredentials,
     listLocalDirectoriesWithOptions,
+    listRemoteFiles,
+    listSources,
     promoteSourceCredential,
     updateSource,
 } from '../../api'
@@ -22,16 +25,16 @@ import SourceDialog from './SourceDialog'
 
 // mock 整个 API 模块：SourceDialog 与 RemotePathPicker 都引用它。
 vi.mock('../../api', () => ({
-    checkSFTPSource: vi.fn(),
-    createRemoteDirectory: vi.fn(),
-    createSource: vi.fn(),
-    listCredentials: vi.fn(),
-    listLocalDirectoriesWithOptions: vi.fn(),
-    createLocalDirectory: vi.fn(),
-    listRemoteFiles: vi.fn(),
-    listSources: vi.fn(),
-    promoteSourceCredential: vi.fn(),
-    updateSource: vi.fn(),
+    checkSFTPSource: vi.fn<typeof checkSFTPSource>(),
+    createRemoteDirectory: vi.fn<typeof createRemoteDirectory>(),
+    createSource: vi.fn<typeof createSource>(),
+    listCredentials: vi.fn<typeof listCredentials>(),
+    listLocalDirectoriesWithOptions: vi.fn<typeof listLocalDirectoriesWithOptions>(),
+    createLocalDirectory: vi.fn<typeof createLocalDirectory>(),
+    listRemoteFiles: vi.fn<typeof listRemoteFiles>(),
+    listSources: vi.fn<typeof listSources>(),
+    promoteSourceCredential: vi.fn<typeof promoteSourceCredential>(),
+    updateSource: vi.fn<typeof updateSource>(),
 }))
 
 const mocked = vi.mocked({
@@ -314,7 +317,7 @@ describe('SourceDialog 提升为凭据', () => {
                 has_passphrase: false,
             },
         })
-        const onSaved = vi.fn()
+        const onSaved = vi.fn<(source: SourceResponse) => void>()
         renderDialog({ source: inlineSource, onSaved })
 
         fireEvent.click(await screen.findByRole('button', { name: /提升为凭据/ }))

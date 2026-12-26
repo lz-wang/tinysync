@@ -55,7 +55,10 @@ export default function CredentialsPage() {
     }, [toast])
 
     useEffect(() => {
-        void refresh()
+        const run = async () => {
+            await refresh()
+        }
+        void run()
     }, [refresh])
 
     const handleSaved = async (saved: CredentialResponse) => {

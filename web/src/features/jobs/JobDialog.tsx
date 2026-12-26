@@ -19,7 +19,7 @@ import {
     Tooltip,
     Typography,
 } from '@mui/material'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import {
     createJob,
@@ -118,11 +118,10 @@ function ociConfigKey(config: OciJobConfig): string {
     return `${config.src_images.join('\n')}#${config.dst_servers.join('\n')}#${platforms}`
 }
 
-// PlatformRow 是平台过滤的编辑行：rowKey 是行身份（行内容可重复——
-// 例如两行都未选架构——数组 index 不能作 React key），保存时剥离。
-interface PlatformRow extends OciPlatform {
-    rowKey: number
-}
+// PlatformRow 是平台过滤的编辑行：行内容可重复（例如两行都未选架构，
+// 数组 index 单独不能作 React key），key 由「打开会话号 + index」在
+// 渲染期派生，不落入状态。
+type PlatformRow = OciPlatform
 
 // JobDialog 创建 / 编辑统一任务：类型（file / oci，git 规划中）+ 各自
 // 领域配置 + 调度。file 区维持原有的派生门校验（R34：不为统一而重写）；
@@ -159,53 +158,76 @@ export default function JobDialog({
     const [error, setError] = useState<string | null>(null)
     const [pickerOpen, setPickerOpen] = useState(false)
     const [localPickerOpen, setLocalPickerOpen] = useState(false)
-    // platformRowKey 递增分配平台行的稳定身份（跨打开重置不复位无妨）；
-    // useCallback 稳定身份避免重置 effect 依赖抖动。
-    const platformRowKey = useRef(0)
-    const nextPlatformRowKey = useCallback(() => {
-        platformRowKey.current += 1
-        return platformRowKey.current
-    }, [])
+    // platformSession 是平台行列表的打开会话号：每次重置递增，配合
+    // index 组成 React key，保证重开后行身份全新且行内容可重复。
+    const [platformSession, setPlatformSession] = useState(0)
 
-    useEffect(() => {
-        if (!open) {
-            return
+    // 打开时聚焦名称输入：input 挂载回调在 commit 阶段聚焦，时机与原
+    // autoFocus 一致（先于 Modal 的焦点管理），不触发 jsx-a11y/no-autofocus。
+    const focusNameInput = useCallback(
+        (node: HTMLInputElement | null) => {
+            if (node !== null && open) node.focus()
+        },
+        [open],
+    )
+
+    // 打开或编辑目标变化时重置表单：渲染期对齐 prop 变化，避免 effect
+    // 级联渲染。prevDialogKey 初始为 null 保证首渲染必对齐一次，等价于
+    // 原 effect 的挂载即执行。
+    const [prevDialogKey, setPrevDialogKey] = useState<{
+        open: boolean
+        job: JobResponse | null
+        initialOciImages?: string[]
+        initialOciPlatforms?: OciPlatform[]
+    } | null>(null)
+    if (
+        prevDialogKey === null ||
+        open !== prevDialogKey.open ||
+        job !== prevDialogKey.job ||
+        initialOciImages !== prevDialogKey.initialOciImages ||
+        initialOciPlatforms !== prevDialogKey.initialOciPlatforms
+    ) {
+        setPrevDialogKey({ open, job, initialOciImages, initialOciPlatforms })
+        if (open) {
+            const schedule = job?.schedule
+            const config = job?.config
+            const jobKind: JobKind = job === null ? (initialOciImages ? 'oci' : 'file') : job.kind
+            setKind(jobKind)
+            setName(job?.name ?? '')
+            setSourceId(config !== undefined && 'source_id' in config ? config.source_id : '')
+            setRemoteRoot(
+                config !== undefined && 'remote_root' in config ? config.remote_root : '/',
+            )
+            setLocalRoot(config !== undefined && 'local_root' in config ? config.local_root : '')
+            setMode(config !== undefined && 'mode' in config ? config.mode : 'copy')
+            setIncludeText(
+                patternsToText(config !== undefined && 'include' in config ? config.include : []),
+            )
+            setExcludeText(
+                patternsToText(config !== undefined && 'exclude' in config ? config.exclude : []),
+            )
+            setSrcImages(
+                config !== undefined && 'src_images' in config
+                    ? Array.from(new Set([...config.src_images, ...(initialOciImages ?? [])]))
+                    : (initialOciImages ?? []),
+            )
+            setDstServers(config !== undefined && 'dst_servers' in config ? config.dst_servers : [])
+            const platformRows =
+                config !== undefined && 'platforms' in config
+                    ? (initialOciPlatforms ?? config.platforms)
+                    : (initialOciPlatforms ?? [])
+            setPlatformSession(session => session + 1)
+            setPlatforms(platformRows)
+            setOciErrors({})
+            setEnabled(job?.enabled ?? true)
+            setScheduleType(schedule?.type ?? 'manual')
+            setOnceAt(toDatetimeLocal(schedule?.at))
+            setIntervalEvery(schedule?.type === 'interval' ? (schedule.every ?? '') : '')
+            setCronExpression(schedule?.type === 'cron' ? (schedule.expression ?? '') : '')
+            setSaving(false)
+            setError(null)
         }
-        const schedule = job?.schedule
-        const config = job?.config
-        const jobKind: JobKind = job === null ? (initialOciImages ? 'oci' : 'file') : job.kind
-        setKind(jobKind)
-        setName(job?.name ?? '')
-        setSourceId(config !== undefined && 'source_id' in config ? config.source_id : '')
-        setRemoteRoot(config !== undefined && 'remote_root' in config ? config.remote_root : '/')
-        setLocalRoot(config !== undefined && 'local_root' in config ? config.local_root : '')
-        setMode(config !== undefined && 'mode' in config ? config.mode : 'copy')
-        setIncludeText(
-            patternsToText(config !== undefined && 'include' in config ? config.include : []),
-        )
-        setExcludeText(
-            patternsToText(config !== undefined && 'exclude' in config ? config.exclude : []),
-        )
-        setSrcImages(
-            config !== undefined && 'src_images' in config
-                ? Array.from(new Set([...config.src_images, ...(initialOciImages ?? [])]))
-                : (initialOciImages ?? []),
-        )
-        setDstServers(config !== undefined && 'dst_servers' in config ? config.dst_servers : [])
-        const platformRows =
-            config !== undefined && 'platforms' in config
-                ? (initialOciPlatforms ?? config.platforms)
-                : (initialOciPlatforms ?? [])
-        setPlatforms(platformRows.map(row => ({ ...row, rowKey: nextPlatformRowKey() })))
-        setOciErrors({})
-        setEnabled(job?.enabled ?? true)
-        setScheduleType(schedule?.type ?? 'manual')
-        setOnceAt(toDatetimeLocal(schedule?.at))
-        setIntervalEvery(schedule?.type === 'interval' ? (schedule.every ?? '') : '')
-        setCronExpression(schedule?.type === 'cron' ? (schedule.expression ?? '') : '')
-        setSaving(false)
-        setError(null)
-    }, [open, job, initialOciImages, initialOciPlatforms, nextPlatformRowKey])
+    }
 
     // oci 区需要 primary Registry 候选（dst_servers 只能引用 primary 行）；
     // 静默失败：加载失败时下拉无候选且无法手输（未开 freeSolo），保存会
@@ -492,7 +514,7 @@ export default function JobDialog({
                         value={name}
                         onChange={e => setName(e.target.value)}
                         required
-                        autoFocus
+                        inputRef={focusNameInput}
                     />
                     <TextField
                         select
@@ -741,7 +763,6 @@ export default function JobDialog({
                                                     os: 'linux',
                                                     architecture: '',
                                                     variant: '',
-                                                    rowKey: nextPlatformRowKey(),
                                                 },
                                             ])
                                         }
@@ -766,7 +787,7 @@ export default function JobDialog({
                                 <Stack spacing={1} sx={{ mt: 1.5 }}>
                                     {platforms.map((platform, index) => (
                                         <Stack
-                                            key={platform.rowKey}
+                                            key={`${platformSession}-${index}`}
                                             direction="row"
                                             spacing={1}
                                             sx={{ alignItems: 'center' }}

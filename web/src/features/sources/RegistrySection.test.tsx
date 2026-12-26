@@ -8,10 +8,10 @@ import RegistrySection from './RegistrySection'
 
 // mock 整个 API 模块：Section 与内嵌的 RegistryDialog 都引用它。
 vi.mock('../../api', () => ({
-    createRegistry: vi.fn(),
-    deleteRegistry: vi.fn(),
-    listRegistries: vi.fn(),
-    updateRegistry: vi.fn(),
+    createRegistry: vi.fn<typeof createRegistry>(),
+    deleteRegistry: vi.fn<typeof deleteRegistry>(),
+    listRegistries: vi.fn<typeof listRegistries>(),
+    updateRegistry: vi.fn<typeof updateRegistry>(),
 }))
 
 const mocked = vi.mocked({

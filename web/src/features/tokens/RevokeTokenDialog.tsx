@@ -7,7 +7,7 @@ import {
     DialogTitle,
     Typography,
 } from '@mui/material'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import type { APITokenResponse } from '../../api'
 
@@ -24,12 +24,15 @@ export default function RevokeTokenDialog({ token, onClose, onRevoked }: RevokeT
     const [revoking, setRevoking] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
-    useEffect(() => {
+    // 打开（目标变化）时重置本地状态：渲染期对齐，避免 effect 级联渲染。
+    const [prevToken, setPrevToken] = useState(token)
+    if (token !== prevToken) {
+        setPrevToken(token)
         if (token !== null) {
             setRevoking(false)
             setError(null)
         }
-    }, [token])
+    }
 
     async function handleRevoke() {
         if (token === null) {

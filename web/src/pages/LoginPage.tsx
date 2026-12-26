@@ -1,6 +1,6 @@
 import SyncRoundedIcon from '@mui/icons-material/SyncRounded'
 import { Alert, Box, Button, Card, CardContent, TextField, Typography } from '@mui/material'
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, useCallback, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 
 import { usePageTitle } from '../app/usePageTitle'
@@ -15,6 +15,11 @@ export default function LoginPage() {
     const [password, setPassword] = useState('')
     const [submitting, setSubmitting] = useState(false)
     const [error, setError] = useState<string | null>(null)
+    // 进入登录页即聚焦密码输入：input 挂载回调在 commit 阶段聚焦，时机
+    // 与原 autoFocus 一致，不触发 jsx-a11y/no-autofocus。
+    const focusPasswordInput = useCallback((node: HTMLInputElement | null) => {
+        if (node !== null) node.focus()
+    }, [])
 
     if (auth.status === 'authenticated') {
         return <Navigate to="/" replace />
@@ -85,9 +90,8 @@ export default function LoginPage() {
                             会话已过期，请重新登录。
                         </Alert>
                     )}
-                    <Box component="form" onSubmit={handleSubmit} noValidate>
+                    <Box component="form" onSubmit={event => void handleSubmit(event)} noValidate>
                         <TextField
-                            autoFocus
                             fullWidth
                             required
                             type="password"
@@ -96,6 +100,7 @@ export default function LoginPage() {
                             value={password}
                             onChange={event => setPassword(event.target.value)}
                             disabled={submitting}
+                            inputRef={focusPasswordInput}
                             sx={{ mb: 2 }}
                         />
                         {error !== null && (

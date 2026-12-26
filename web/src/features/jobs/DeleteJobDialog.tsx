@@ -7,7 +7,7 @@ import {
     DialogTitle,
     Typography,
 } from '@mui/material'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import { deleteJob, type JobResponse } from '../../api'
 
@@ -24,12 +24,16 @@ export default function DeleteJobDialog({ job, onClose, onDeleted }: DeleteJobDi
     const [deleting, setDeleting] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
-    useEffect(() => {
+    // 打开（待删目标变化）时重置本地状态：渲染期对齐 prop 变更，
+    // 避免 effect 内同步 setState 触发级联渲染。
+    const [prevJob, setPrevJob] = useState(job)
+    if (job !== prevJob) {
+        setPrevJob(job)
         if (job !== null) {
             setDeleting(false)
             setError(null)
         }
-    }, [job])
+    }
 
     async function handleDelete() {
         if (job === null) {

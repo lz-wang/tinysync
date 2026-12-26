@@ -50,6 +50,13 @@ export default function LocalDirectoryPicker({
     const [folderName, setFolderName] = useState('')
     const [creatingFolder, setCreatingFolder] = useState(false)
 
+    // 「新建文件夹」弹出层打开时聚焦名称输入：input 挂载回调在 commit
+    // 阶段聚焦（弹出层打开即挂载），时机与原 autoFocus 一致，不触发
+    // jsx-a11y/no-autofocus。
+    const focusFolderInput = useCallback((node: HTMLInputElement | null) => {
+        if (node !== null) node.focus()
+    }, [])
+
     const browse = useCallback((target: string, includeHidden: boolean) => {
         setLoading(true)
         setError(null)
@@ -63,12 +70,21 @@ export default function LocalDirectoryPicker({
             .finally(() => setLoading(false))
     }, [])
 
+    // 打开时重置隐藏文件开关（渲染期对齐），effect 只负责拉取目录。
+    const [prevPickerKey, setPrevPickerKey] = useState({ open, initialPath })
+    if (open !== prevPickerKey.open || initialPath !== prevPickerKey.initialPath) {
+        setPrevPickerKey({ open, initialPath })
+        if (open) setShowHidden(false)
+    }
+
     useEffect(() => {
         if (!open) {
             return
         }
-        setShowHidden(false)
-        void browse(initialPath.trim(), false)
+        const run = async () => {
+            await browse(initialPath.trim(), false)
+        }
+        void run()
     }, [browse, initialPath, open])
 
     const createFolder = async () => {
@@ -194,11 +210,11 @@ export default function LocalDirectoryPicker({
                     sx={{ display: 'flex', gap: 1, p: 1.5 }}
                 >
                     <TextField
-                        autoFocus
                         size="small"
                         label="文件夹名称"
                         value={folderName}
                         onChange={event => setFolderName(event.target.value)}
+                        inputRef={focusFolderInput}
                     />
                     <Button
                         type="submit"

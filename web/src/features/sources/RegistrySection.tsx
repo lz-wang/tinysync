@@ -41,7 +41,10 @@ export default function RegistrySection() {
         }
     }, [toast])
     useEffect(() => {
-        void reload()
+        const run = async () => {
+            await reload()
+        }
+        void run()
     }, [reload])
 
     const openCreate = (kind: RegistryKind) => {
