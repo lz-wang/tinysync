@@ -19,11 +19,12 @@ import {
 import { useCallback, useEffect, useState } from 'react'
 import { Link as RouterLink } from 'react-router-dom'
 import type { JobKind, RunRecordResponse } from '../api'
-import { isFileRunResult, isOciRunResult, listRuns } from '../api'
+import { listRuns } from '../api'
 import { useToast } from '../app/toast'
 import { usePageTitle } from '../app/usePageTitle'
 import {
-    formatBytes,
+    bytesCell,
+    changesCell,
     formatDateTime,
     formatDuration,
     RunRecordChip,
@@ -118,31 +119,6 @@ export default function HistoryPage() {
             </CardContent>
         </Card>
     )
-}
-
-// changesCell 按任务类型渲染「变更」列：file 为文件计数，oci 为镜像
-// 复制计数（成功 / 跳过 / 失败）。
-function changesCell(run: RunRecordResponse): string {
-    if (isFileRunResult(run.result)) {
-        const result = run.result
-        return `${result.files_created}+ ${result.files_updated}~ ${result.files_deleted}- ${result.files_skipped}↷`
-    }
-    if (isOciRunResult(run.result)) {
-        const result = run.result
-        return `成 ${result.success_count} · 跳 ${result.skipped_count} · 败 ${result.failure_count}`
-    }
-    return '—'
-}
-
-// bytesCell 按任务类型渲染「传输量」列。
-function bytesCell(run: RunRecordResponse): string {
-    if (isFileRunResult(run.result)) {
-        return formatBytes(run.result.bytes_transferred)
-    }
-    if (isOciRunResult(run.result)) {
-        return formatBytes(run.result.transferred_bytes ?? 0)
-    }
-    return '—'
 }
 
 function RunsTable({ runs }: { runs: RunRecordResponse[] }) {

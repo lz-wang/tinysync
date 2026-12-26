@@ -265,7 +265,7 @@ function summaryEntries(run: RunRecordResponse): [string, string][] {
 // RunProgressCard 渲染运行中 run 的实时进度：总进度（工作量计数）与
 // 在途文件字节进度。扫描 / 计划阶段工作量未知，以 indeterminate 表达，
 // 不伪造百分比；transferring 起分母已确定。
-function RunProgressCard({ progress }: { progress: RunProgressResponse }) {
+export function RunProgressCard({ progress }: { progress: RunProgressResponse }) {
     const known = progress.work_total > 0
     const percent = known ? Math.min(100, (progress.work_done / progress.work_total) * 100) : null
     const activeFiles = progress.active_files ?? []

@@ -39,7 +39,7 @@ import {
     useMediaQuery,
 } from '@mui/material'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link as RouterLink } from 'react-router-dom'
+import { Link as RouterLink, useSearchParams } from 'react-router-dom'
 import {
     cancelRun,
     deleteJob,
@@ -71,7 +71,16 @@ export default function JobsPage() {
     const [jobs, setJobs] = useState<JobResponse[] | null>(null)
     const [sources, setSources] = useState<SourceResponse[]>([])
     const [loadError, setLoadError] = useState<string | null>(null)
+    const [params, setParams] = useSearchParams()
     const [dialogOpen, setDialogOpen] = useState(false)
+    useEffect(() => {
+        if (params.get('create') === '1') {
+            setDialogOpen(true)
+            const next = new URLSearchParams(params)
+            next.delete('create')
+            setParams(next, { replace: true })
+        }
+    }, [params, setParams])
     const [editing, setEditing] = useState<JobResponse | null>(null)
     const [deleting, setDeleting] = useState<JobResponse | null>(null)
     const [batchDeleting, setBatchDeleting] = useState<JobResponse[] | null>(null)

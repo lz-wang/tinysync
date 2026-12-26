@@ -9,7 +9,7 @@ import type {
     RunResultPayload,
     RunState,
 } from '../../api'
-import { isOciRunResult } from '../../api'
+import { isFileRunResult, isOciRunResult, type RunRecordResponse } from '../../api'
 
 // formatBytes 把字节数转为人类可读摘要。
 export function formatBytes(bytes: number): string {
@@ -198,4 +198,29 @@ export function RunItemLine({
             )}
         </Box>
     )
+}
+
+// changesCell 按任务类型渲染「变更」列：file 为文件计数，oci 为镜像
+// 复制计数（成功 / 跳过 / 失败）。
+export function changesCell(run: RunRecordResponse): string {
+    if (isFileRunResult(run.result)) {
+        const result = run.result
+        return `${result.files_created}+ ${result.files_updated}~ ${result.files_deleted}- ${result.files_skipped}↷`
+    }
+    if (isOciRunResult(run.result)) {
+        const result = run.result
+        return `成 ${result.success_count} · 跳 ${result.skipped_count} · 败 ${result.failure_count}`
+    }
+    return '—'
+}
+
+// bytesCell 按任务类型渲染「传输量」列。
+export function bytesCell(run: RunRecordResponse): string {
+    if (isFileRunResult(run.result)) {
+        return formatBytes(run.result.bytes_transferred)
+    }
+    if (isOciRunResult(run.result)) {
+        return formatBytes(run.result.transferred_bytes ?? 0)
+    }
+    return '—'
 }

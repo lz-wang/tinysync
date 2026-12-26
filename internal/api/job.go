@@ -744,7 +744,7 @@ func (h *jobHandlers) listRuns(c *gin.Context) {
 	names := h.jobNames(c.Request.Context())
 	dtos := make([]runDTO, 0, len(runs))
 	for _, run := range runs {
-		dtos = append(dtos, toRunDTO(run, names[run.JobID]))
+		dtos = append(dtos, h.runWithProgress(run, names[run.JobID]))
 	}
 	c.JSON(http.StatusOK, gin.H{"runs": dtos, "total": total})
 }
@@ -765,13 +765,17 @@ func (h *jobHandlers) getRun(c *gin.Context) {
 		return
 	}
 	names := h.jobNames(c.Request.Context())
-	dto := toRunDTO(run, names[run.JobID])
+	c.JSON(http.StatusOK, h.runWithProgress(run, names[run.JobID]))
+}
+
+func (h *jobHandlers) runWithProgress(run job.RunRecord, name string) runDTO {
+	dto := toRunDTO(run, name)
 	if run.State == job.RunRunning {
 		if snap, ok := h.runner.Progress(run.ID); ok {
 			dto.Progress = toRunProgressDTO(snap)
 		}
 	}
-	c.JSON(http.StatusOK, dto)
+	return dto
 }
 
 // cancelRun POST /api/v1/runs/:id/cancel。手动停止进行中的运行：取消

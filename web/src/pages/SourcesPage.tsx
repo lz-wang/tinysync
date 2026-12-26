@@ -31,7 +31,7 @@ import {
     Typography,
 } from '@mui/material'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link as RouterLink } from 'react-router-dom'
+import { Link as RouterLink, useSearchParams } from 'react-router-dom'
 import {
     deleteSource,
     type GitHubReleaseConfig,
@@ -62,7 +62,16 @@ export default function SourcesPage() {
     const toast = useToast()
     const [sources, setSources] = useState<SourceResponse[] | null>(null)
     const [loadError, setLoadError] = useState<string | null>(null)
+    const [params, setParams] = useSearchParams()
     const [dialogOpen, setDialogOpen] = useState(false)
+    useEffect(() => {
+        if (params.get('create') === '1') {
+            setDialogOpen(true)
+            const next = new URLSearchParams(params)
+            next.delete('create')
+            setParams(next, { replace: true })
+        }
+    }, [params, setParams])
     const [editing, setEditing] = useState<SourceResponse | null>(null)
     const [deleting, setDeleting] = useState<SourceResponse | null>(null)
     const [batchDeleting, setBatchDeleting] = useState<SourceResponse[] | null>(null)

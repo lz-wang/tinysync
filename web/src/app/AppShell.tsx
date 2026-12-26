@@ -283,6 +283,7 @@ export default function AppShell() {
                     <Typography variant="h6" sx={{ fontWeight: 700, flex: 1 }}>
                         {current.label}
                     </Typography>
+                    <Box id="overview-health" sx={{ mr: 1 }} />
                     <IconButton
                         aria-label="用户菜单"
                         aria-haspopup="menu"
