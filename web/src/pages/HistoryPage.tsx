@@ -1,9 +1,11 @@
 import {
     Box,
+    Button,
     Card,
     CardContent,
     Chip,
     CircularProgress,
+    Drawer,
     MenuItem,
     Pagination,
     Stack,
@@ -16,10 +18,9 @@ import {
     TextField,
     Typography,
 } from '@mui/material'
-import { useCallback, useEffect, useState } from 'react'
-import { Link as RouterLink } from 'react-router-dom'
+import { useEffect, useState } from 'react'
 import type { JobKind, RunRecordResponse } from '../api'
-import { listRuns } from '../api'
+import { type JobResponse, listJobs, listRuns, type RunState } from '../api'
 import { useToast } from '../app/toast'
 import { usePageTitle } from '../app/usePageTitle'
 import {
@@ -29,6 +30,7 @@ import {
     formatDuration,
     RunRecordChip,
 } from '../features/history/shared'
+import { RunDetail } from './RunDetailPage'
 
 // pageSize 是历史列表每页条数（与服务端上限一致的默认值）。
 const pageSize = 50
@@ -37,7 +39,6 @@ const pageSize = 50
 // 支持按任务类型（后端 kind 参数）过滤，分页浏览，点击行进入运行详情。
 // 变更 / 传输量按任务类型从 result_json 渲染（oci 为镜像复制摘要）。
 export default function HistoryPage() {
-    usePageTitle('执行历史')
     const toast = useToast()
     const [runs, setRuns] = useState<RunRecordResponse[] | null>(null)
     const [total, setTotal] = useState(0)
@@ -45,59 +46,182 @@ export default function HistoryPage() {
     const [kindFilter, setKindFilter] = useState<'all' | JobKind>('all')
     const [error, setError] = useState<string | null>(null)
 
-    const load = useCallback(async (targetPage: number, kind: 'all' | JobKind) => {
-        const data = await listRuns({
-            limit: pageSize,
-            offset: (targetPage - 1) * pageSize,
-            ...(kind === 'all' ? {} : { kind }),
-        })
-        setRuns(data.runs)
-        setTotal(data.total)
-    }, [])
-
+    const [jobs, setJobs] = useState<JobResponse[]>([])
+    const [job, setJob] = useState('')
+    const [status, setStatus] = useState<RunState | ''>('')
+    const [from, setFrom] = useState('')
+    const [until, setUntil] = useState('')
+    const [selected, setSelected] = useState('')
+    usePageTitle(selected ? '运行详情' : '执行历史')
+    const invalid = !!from && !!until && from > until
+    useEffect(() => {
+        void listJobs()
+            .then(setJobs)
+            .catch(() => toast.error('无法加载任务筛选项'))
+    }, [toast])
     useEffect(() => {
         let cancelled = false
         setError(null)
-        load(page, kindFilter).catch(e => {
-            if (!cancelled) {
-                const message = e instanceof Error ? e.message : String(e)
-                setError(message)
-                toast.error(message)
-            }
+        setRuns(null)
+        if (invalid) return
+        const end = new Date(`${until}T00:00:00`)
+        end.setDate(end.getDate() + 1)
+        void listRuns({
+            limit: pageSize,
+            offset: (page - 1) * pageSize,
+            ...(kindFilter === 'all' ? {} : { kind: kindFilter }),
+            ...(job ? { job_id: job } : {}),
+            ...(status ? { status } : {}),
+            ...(from ? { from: new Date(`${from}T00:00:00`).toISOString() } : {}),
+            ...(until ? { until: end.toISOString() } : {}),
         })
+            .then(data => {
+                if (!cancelled) {
+                    setRuns(data.runs)
+                    setTotal(data.total)
+                }
+            })
+            .catch(e => {
+                if (!cancelled) {
+                    const message = e instanceof Error ? e.message : String(e)
+                    setError(message)
+                    toast.error(message)
+                }
+            })
         return () => {
             cancelled = true
         }
-    }, [load, page, kindFilter, toast])
-
+    }, [page, kindFilter, job, status, from, until, toast, invalid])
     return (
         <Card variant="outlined">
             <CardContent>
                 <Stack spacing={2}>
-                    <TextField
-                        select
-                        size="small"
-                        label="任务类型"
-                        value={kindFilter}
-                        onChange={event => {
-                            setKindFilter(event.target.value as 'all' | JobKind)
-                            setPage(1)
+                    <Box
+                        sx={{
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            gap: 1.5,
+                            '& .MuiTextField-root': {
+                                minWidth: 126,
+                                maxWidth: '100%',
+                                flexGrow: 1,
+                            },
                         }}
-                        sx={{ alignSelf: 'flex-start', minWidth: 130 }}
                     >
-                        <MenuItem value="all">全部类型</MenuItem>
-                        <MenuItem value="file">文件同步</MenuItem>
-                        <MenuItem value="oci">OCI 镜像</MenuItem>
-                    </TextField>
-                    {runs === null && error === null ? (
+                        <TextField
+                            select
+                            label="任务"
+                            size="small"
+                            value={job || 'all'}
+                            onChange={e => {
+                                setJob(e.target.value === 'all' ? '' : e.target.value)
+                                setPage(1)
+                            }}
+                        >
+                            <MenuItem value="all">全部任务</MenuItem>
+                            {jobs.map(j => (
+                                <MenuItem key={j.id} value={j.id}>
+                                    {j.name}
+                                </MenuItem>
+                            ))}
+                        </TextField>
+                        <TextField
+                            select
+                            label="结果"
+                            size="small"
+                            value={status || 'all'}
+                            onChange={e => {
+                                setStatus(
+                                    e.target.value === 'all' ? '' : (e.target.value as RunState),
+                                )
+                                setPage(1)
+                            }}
+                        >
+                            {Object.entries({
+                                all: '全部结果',
+                                succeeded: '成功',
+                                failed: '失败',
+                                running: '运行中',
+                                canceled: '已取消',
+                                skipped: '已跳过',
+                            }).map(([key, label]) => (
+                                <MenuItem key={key} value={key}>
+                                    {label}
+                                </MenuItem>
+                            ))}
+                        </TextField>
+                        <TextField
+                            select
+                            size="small"
+                            label="任务类型"
+                            value={kindFilter}
+                            onChange={event => {
+                                setKindFilter(event.target.value as 'all' | JobKind)
+                                setPage(1)
+                            }}
+                            sx={{ alignSelf: 'flex-start', minWidth: 130 }}
+                        >
+                            <MenuItem value="all">全部类型</MenuItem>
+                            <MenuItem value="file">文件同步</MenuItem>
+                            <MenuItem value="oci">OCI 镜像</MenuItem>
+                        </TextField>
+                        <TextField
+                            type="date"
+                            label="开始日期"
+                            size="small"
+                            slotProps={{ inputLabel: { shrink: true } }}
+                            value={from}
+                            onChange={e => {
+                                setFrom(e.target.value)
+                                setPage(1)
+                            }}
+                        />
+                        <TextField
+                            type="date"
+                            label="结束日期"
+                            size="small"
+                            slotProps={{ inputLabel: { shrink: true } }}
+                            value={until}
+                            onChange={e => {
+                                setUntil(e.target.value)
+                                setPage(1)
+                            }}
+                        />
+                        <Button
+                            onClick={() => {
+                                setFrom('')
+                                setUntil('')
+                                setStatus('')
+                                setJob('')
+                                setKindFilter('all')
+                                setPage(1)
+                            }}
+                        >
+                            重置
+                        </Button>
+                    </Box>
+                    <Drawer anchor="right" open={!!selected} onClose={() => setSelected('')}>
+                        {selected && (
+                            <Box sx={{ width: 'min(760px,100vw)', p: 2, overflowWrap: 'anywhere' }}>
+                                <RunDetail
+                                    key={selected}
+                                    runId={selected}
+                                    onClose={() => setSelected('')}
+                                />
+                            </Box>
+                        )}
+                    </Drawer>
+                    {invalid ? (
+                        <Typography color="error">结束日期不能早于开始日期</Typography>
+                    ) : runs === null && error === null ? (
                         <CircularProgress size={24} aria-label="加载中" />
                     ) : runs !== null && runs.length === 0 ? (
                         <Typography variant="body2" color="text.secondary">
-                            暂无同步记录。请手动运行任务或等待计划触发。
+                            没有符合条件的执行记录。
                         </Typography>
                     ) : runs !== null ? (
                         <>
-                            <RunsTable runs={runs} />
+                            <RunsTable onSelect={setSelected} runs={runs} />
                             {total > pageSize && (
                                 <Box sx={{ display: 'flex', justifyContent: 'center' }}>
                                     <Pagination
@@ -121,10 +245,23 @@ export default function HistoryPage() {
     )
 }
 
-function RunsTable({ runs }: { runs: RunRecordResponse[] }) {
+function RunsTable({
+    runs,
+    onSelect,
+}: {
+    runs: RunRecordResponse[]
+    onSelect: (id: string) => void
+}) {
     return (
         <TableContainer>
-            <Table size="small">
+            <Table
+                size="small"
+                sx={{
+                    '& td': { py: 1.25 },
+                    '& td:nth-of-type(2)': { overflowWrap: 'anywhere' },
+                    '& td:first-of-type': { fontVariantNumeric: 'tabular-nums' },
+                }}
+            >
                 <TableHead>
                     <TableRow>
                         <TableCell>时间</TableCell>
@@ -142,12 +279,15 @@ function RunsTable({ runs }: { runs: RunRecordResponse[] }) {
                         <TableRow
                             key={run.id}
                             hover
-                            component={RouterLink}
-                            to={`/history/${run.id}`}
+                            onClick={() => onSelect(run.id)}
                             sx={{ textDecoration: 'none', color: 'inherit', cursor: 'pointer' }}
                         >
                             <TableCell>{formatDateTime(run.started_at)}</TableCell>
-                            <TableCell>{run.job_name}</TableCell>
+                            <TableCell>
+                                <Button size="small" sx={{ textAlign: 'left' }}>
+                                    {run.job_name}
+                                </Button>
+                            </TableCell>
                             <TableCell>
                                 <Chip
                                     label={run.job_kind === 'oci' ? 'OCI' : '文件'}

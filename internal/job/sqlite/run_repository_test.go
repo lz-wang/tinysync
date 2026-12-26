@@ -213,6 +213,10 @@ func TestRunListFilterPagination(t *testing.T) {
 	insert("run_3", jobs[1], 3*time.Hour, job.RunSucceeded)
 	insert("run_4", jobs[0], 4*time.Hour, job.RunRunning)
 
+	from, until := baseTime.Add(2*time.Hour), baseTime.Add(4*time.Hour)
+	if rows, count, err := repo.List(ctx, job.RunFilter{From: &from, Until: &until, Limit: 1, Offset: 1}); err != nil || count != 2 || len(rows) != 1 || rows[0].ID != "run_2" {
+		t.Fatalf("time range: %v, %d, %v", rows, count, err)
+	}
 	runs, total, err := repo.List(ctx, job.RunFilter{})
 	if err != nil || total != 4 || len(runs) != 4 {
 		t.Fatalf("List all = (%d rows, total %d, %v), want 4/4", len(runs), total, err)

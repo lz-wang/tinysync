@@ -830,6 +830,8 @@ export interface RunItemsListResponse {
 
 // RunRunsQuery 是 /runs 的过滤与分页参数。
 export interface RunRunsQuery {
+    from?: string
+    until?: string
     job_id?: string
     kind?: JobKind
     status?: RunState
@@ -839,6 +841,8 @@ export interface RunRunsQuery {
 
 export async function listRuns(query?: RunRunsQuery): Promise<RunsListResponse> {
     const params = new URLSearchParams()
+    if (query?.from) params.set('from', query.from)
+    if (query?.until) params.set('until', query.until)
     if (query?.job_id !== undefined) {
         params.set('job_id', query.job_id)
     }

@@ -160,6 +160,14 @@ func runFilterClause(filter job.RunFilter) (string, []any) {
 		clauses []string
 		args    []any
 	)
+	if filter.From != nil {
+		clauses = append(clauses, "started_at >= ?")
+		args = append(args, filter.From.UnixMilli())
+	}
+	if filter.Until != nil {
+		clauses = append(clauses, "started_at < ?")
+		args = append(args, filter.Until.UnixMilli())
+	}
 	if filter.JobID != "" {
 		clauses = append(clauses, "job_id = ?")
 		args = append(args, filter.JobID)

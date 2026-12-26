@@ -700,6 +700,20 @@ func (h *jobHandlers) listRuns(c *gin.Context) {
 		return
 	}
 	filter := job.RunFilter{}
+	for key, dest := range map[string]**time.Time{"from": &filter.From, "until": &filter.Until} {
+		if raw := c.Query(key); raw != "" {
+			value, err := time.Parse(time.RFC3339, raw)
+			if err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{"error": key + " must be RFC3339"})
+				return
+			}
+			*dest = &value
+		}
+	}
+	if filter.From != nil && filter.Until != nil && !filter.From.Before(*filter.Until) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "from must precede until"})
+		return
+	}
 	if jobID := c.Query("job_id"); jobID != "" {
 		filter.JobID = jobID
 	}

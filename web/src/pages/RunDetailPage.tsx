@@ -53,6 +53,9 @@ const phaseLabels: Record<RunPhase, string> = {
 // 在途文件字节进度与停止按钮。
 export default function RunDetailPage() {
     const { runId } = useParams<{ runId: string }>()
+    return <RunDetail key={runId} runId={runId} />
+}
+export function RunDetail({ runId, onClose }: { runId: string | undefined; onClose?: () => void }) {
     const toast = useToast()
     const [run, setRun] = useState<RunRecordResponse | null>(null)
     usePageTitle(run && run.id === runId ? `${run.job_name} · 运行详情` : '运行详情')
@@ -138,14 +141,23 @@ export default function RunDetailPage() {
 
     return (
         <Stack spacing={2}>
-            <Button
-                component={RouterLink}
-                to="/history"
-                size="small"
-                sx={{ alignSelf: 'flex-start' }}
-            >
-                ← 返回执行历史
-            </Button>
+            {onClose ? (
+                <Stack direction="row" sx={{ justifyContent: 'space-between' }}>
+                    <Button onClick={onClose}>关闭详情</Button>
+                    <Button component={RouterLink} to={`/history/${runId}`}>
+                        打开详情页
+                    </Button>
+                </Stack>
+            ) : (
+                <Button
+                    component={RouterLink}
+                    to="/history"
+                    size="small"
+                    sx={{ alignSelf: 'flex-start' }}
+                >
+                    ← 返回执行历史
+                </Button>
+            )}
             {run === null && error === null ? (
                 <CircularProgress size={24} aria-label="加载中" />
             ) : run !== null ? (

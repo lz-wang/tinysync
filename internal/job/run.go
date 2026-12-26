@@ -148,8 +148,10 @@ type RunFilter struct {
 	Kind JobKind
 	// Status 为空表示全部状态。
 	Status RunState
-	Limit  int
-	Offset int
+	// 按开始时间筛选，含 From，不含 Until。
+	From, Until *time.Time
+	Limit       int
+	Offset      int
 }
 
 // RunRepository 是 job_runs / job_run_items 的持久化接口。

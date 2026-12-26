@@ -931,6 +931,11 @@ func TestRunsAPI(t *testing.T) {
 	if rec := doJSON(t, router, "GET", "/api/v1/runs/run_missing", ""); rec.Code != http.StatusNotFound {
 		t.Errorf("missing run = %d, want 404", rec.Code)
 	}
+	for _, q := range []string{"from=invalid", "until=invalid", "from=2026-12-01T00:00:00Z&until=2026-11-01T00:00:00Z"} {
+		if rec := doJSON(t, router, "GET", "/api/v1/runs?"+q, ""); rec.Code != http.StatusBadRequest {
+			t.Errorf("filter %s: status %d", q, rec.Code)
+		}
+	}
 	if rec := doJSON(t, router, "GET", "/api/v1/runs?status=queued", ""); rec.Code != http.StatusBadRequest {
 		t.Errorf("invalid status filter = %d, want 400", rec.Code)
 	}
