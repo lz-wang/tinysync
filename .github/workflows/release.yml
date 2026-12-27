@@ -16,11 +16,11 @@ on:
         type: string
 
 concurrency:
-  group: release-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+  group: release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
 
 # 双保险：顶层禁用 CGO，与 Makefile $(GOENV) 的全工程约束一致。
 env:
@@ -32,21 +32,26 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.release.outputs.tag }}
+      revision: ${{ steps.release.outputs.revision }}
+      legacy_npm: ${{ steps.release.outputs.legacy_npm }}
       version: ${{ steps.release.outputs.version }}
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
           fetch-depth: 0
 
       - name: Validate tag and version
         id: release
         shell: bash
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            tag="${{ inputs.tag }}"
-          else
-            tag="${{ github.ref_name }}"
+          tag="$TAG"
+          revision="$(git rev-parse HEAD)"
+          if [[ "$GITHUB_EVENT_NAME" == push && "$revision" != "$GITHUB_SHA" ]]; then
+            echo "The release tag moved after the push." >&2
+            exit 2
           fi
 
           # 第一阶段只接受稳定版本 vX.Y.Z；预发布需要时再扩展。
@@ -55,14 +60,25 @@ jobs:
             exit 2
           fi
 
-          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
-          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+          # Older tags used Node 24 and npm. Never fall back on a broken pnpm checkout.
+          legacy_npm=false
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && -f web/package-lock.json &&
+                ! -f web/pnpm-lock.yaml && ! -f .node-version ]]; then
+            legacy_npm=true
+          fi
+          {
+            echo "tag=${tag}"
+            echo "version=${tag#v}"
+            echo "revision=$revision"
+            echo "legacy_npm=$legacy_npm"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
           go-version: "1.27.x"
           check-latest: true
+          cache-dependency-path: go.sum
 
       # 验证 1：Makefile 版本必须与 tag 一致，防止 checkout 的并不是
       # tag commit 或版本逻辑出错。
@@ -111,14 +127,24 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ needs.prepare.outputs.tag }}
+          ref: ${{ needs.prepare.outputs.revision }}
+
+      - name: Set up Node.js for legacy npm tags
+        if: needs.prepare.outputs.legacy_npm == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
 
       - name: Set up pnpm
+        if: needs.prepare.outputs.legacy_npm != 'true'
         uses: pnpm/action-setup@v6
         with:
           package_json_file: web/package.json
 
       - name: Set up Node.js
+        if: needs.prepare.outputs.legacy_npm != 'true'
         uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
@@ -126,36 +152,45 @@ jobs:
           cache-dependency-path: web/pnpm-lock.yaml
 
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
           go-version: "1.27.x"
           check-latest: true
+          cache-dependency-path: go.sum
 
       # Release 只做发布验证，不上传 Codecov：覆盖率属于持续集成
       # 状态（build.yml），同一 commit 不因 tag 重复生成覆盖率报告。
       - name: Run release checks
-        run: make ci
+        run: |
+          if grep -q '^ci-install:' Makefile; then
+            make ci-install
+            make check
+            make test
+          else
+            # Legacy ci includes both suites.
+            make ci
+          fi
 
   # Protocol integration gate 是发布门禁的一部分：main 集成变红时不可能
   # 发布。实现与 Build workflow 共用（integration.yml），避免维护两份
-  # 协议服务装配；ref 固定为发布 tag——手动补跑时调用方事件 ref 可能是
+  # 协议服务装配；ref 固定为发布提交——手动补跑时调用方事件 ref 可能是
   # main，必须保证被验证的 commit 就是被发布的 commit。
   integration:
     name: Protocol integration
     needs: prepare
     uses: ./.github/workflows/integration.yml
     with:
-      ref: ${{ needs.prepare.outputs.tag }}
+      ref: ${{ needs.prepare.outputs.revision }}
 
   # Hardening gate 是发布门禁的一部分：可靠性 / 规模 / restore / fuzz
   # 与 Build workflow 共用同一套证据（hardening.yml 可复用 workflow）；
-  # ref 固定为发布 tag，与 integration 相同的 ref 语义。
+  # ref 固定为发布提交，与 integration 相同的 ref 语义。
   hardening:
     name: Hardening gate
     needs: prepare
     uses: ./.github/workflows/hardening.yml
     with:
-      ref: ${{ needs.prepare.outputs.tag }}
+      ref: ${{ needs.prepare.outputs.revision }}
 
   smoke:
     name: Smoke ${{ matrix.os }}
@@ -168,14 +203,24 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ needs.prepare.outputs.tag }}
+          ref: ${{ needs.prepare.outputs.revision }}
+
+      - name: Set up Node.js for legacy npm tags
+        if: needs.prepare.outputs.legacy_npm == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
 
       - name: Set up pnpm
+        if: needs.prepare.outputs.legacy_npm != 'true'
         uses: pnpm/action-setup@v6
         with:
           package_json_file: web/package.json
 
       - name: Set up Node.js
+        if: needs.prepare.outputs.legacy_npm != 'true'
         uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
@@ -183,10 +228,11 @@ jobs:
           cache-dependency-path: web/pnpm-lock.yaml
 
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
           go-version: "1.27.x"
           check-latest: true
+          cache-dependency-path: go.sum
 
       # 六平台 cross-build 验证"能编译"，三平台原生 Smoke 验证
       # "三类 OS 上真实可执行"：两个不同验证维度。Release 阶段重新
@@ -194,38 +240,49 @@ jobs:
       # 构建发现不了）。
       - name: Build native binary
         shell: bash
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
-          pnpm -C web install --frozen-lockfile
-          pnpm -C web build
-          binary="tinysync"
-          if [[ "${RUNNER_OS}" == "Windows" ]]; then binary="tinysync.exe"; fi
-          CGO_ENABLED=0 go build -tags webui -trimpath -buildvcs=false \
-            -ldflags "-X tinysync/internal/buildinfo.Version=${{ needs.prepare.outputs.version }}" \
-            -o "${binary}" .
+          make web-ci-install SHELL=bash
+          make build SHELL=bash
 
       - name: Run native command smoke tests
         timeout-minutes: 2
         shell: bash
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           binary="./tinysync"
           if [[ "${RUNNER_OS}" == "Windows" ]]; then binary="./tinysync.exe"; fi
-          bash scripts/smoke.sh "${binary}" '${{ needs.prepare.outputs.version }}'
+          bash scripts/smoke.sh "${binary}" "${VERSION}"
 
   publish:
+    permissions:
+      contents: write
     name: Publish GitHub Release and WebDAV mirror
     needs: [prepare, test, integration, hardening, smoke]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ needs.prepare.outputs.tag }}
+          ref: ${{ needs.prepare.outputs.revision }}
+
+      - name: Set up Node.js for legacy npm tags
+        if: needs.prepare.outputs.legacy_npm == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
 
       - name: Set up pnpm
+        if: needs.prepare.outputs.legacy_npm != 'true'
         uses: pnpm/action-setup@v6
         with:
           package_json_file: web/package.json
 
       - name: Set up Node.js
+        if: needs.prepare.outputs.legacy_npm != 'true'
         uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
@@ -233,10 +290,11 @@ jobs:
           cache-dependency-path: web/pnpm-lock.yaml
 
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
           go-version: "1.27.x"
           check-latest: true
+          cache-dependency-path: go.sum
 
       # CGO_ENABLED=0 允许在单一 Ubuntu runner 一次性 cross-build
       # 六平台并生成发行档 + checksums.txt（Makefile 是打包唯一实现）。
@@ -257,6 +315,18 @@ jobs:
       # 否则创建；支持 workflow_dispatch 重跑补救失败的发布。
       # GitHub Release 含 6 archives + 逐文件 .sha256（Homebrew tap
       # 与下游校验直接引用）+ checksums.txt（整目录一次性校验）。
+      - name: Verify checksums and the tested tag
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+          REVISION: ${{ needs.prepare.outputs.revision }}
+        run: |
+          git fetch --no-tags origin "refs/tags/$TAG"
+          test "$(git rev-parse 'FETCH_HEAD^{commit}')" = "$REVISION"
+          cd dist
+          test "$(wc -l < checksums.txt)" -eq 6
+          sha256sum -c checksums.txt
+          sha256sum -c ./*.sha256
+
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -463,52 +533,19 @@ jobs:
     name: Pushover notification
     needs: [prepare, test, integration, hardening, smoke, publish, homebrew]
     if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - name: Notify via Pushover
-        env:
-          PUSHOVER_TOKEN: ${{ secrets.PUSHOVER_TOKEN }}
-          PUSHOVER_USER: ${{ secrets.PUSHOVER_USER }}
-          RELEASE_TAG: ${{ needs.prepare.outputs.tag || github.ref_name }}
-        run: |
-          if [[ -z "${PUSHOVER_TOKEN}" || -z "${PUSHOVER_USER}" ]]; then
-            echo "Pushover secrets are not configured; skipping notification."
-            exit 0
-          fi
-
-          TEST_RESULT="${{ needs.test.result }}"
-          INTEGRATION_RESULT="${{ needs.integration.result }}"
-          HARDENING_RESULT="${{ needs.hardening.result }}"
-          SMOKE_RESULT="${{ needs.smoke.result }}"
-          PUBLISH_RESULT="${{ needs.publish.result }}"
-          HOMEBREW_RESULT="${{ needs.homebrew.result }}"
-          if [[ "${TEST_RESULT}" == "success" && "${INTEGRATION_RESULT}" == "success" && "${HARDENING_RESULT}" == "success" && "${SMOKE_RESULT}" == "success" && "${PUBLISH_RESULT}" == "success" && "${HOMEBREW_RESULT}" == "success" ]]; then
-            PRIORITY="0"
-            TITLE="TinySync 发布成功"
-          else
-            PRIORITY="1"
-            TITLE="TinySync 发布失败"
-          fi
-
-          MESSAGE=$(cat <<EOF
-          <b>TinySync 发布通知</b>
-          <u>测试结果</u>: ${TEST_RESULT}
-          <u>协议集成</u>: ${INTEGRATION_RESULT}
-          <u>Hardening</u>: ${HARDENING_RESULT}
-          <u>三平台 Smoke</u>: ${SMOKE_RESULT}
-          <u>GitHub Release</u>: ${PUBLISH_RESULT}
-          <u>Homebrew</u>: ${HOMEBREW_RESULT}
-          <u>版本</u>: <font color="#0000ff">${RELEASE_TAG}</font>
-          <u>触发人</u>: <i>${{ github.actor }}</i>
-          <a href="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}">查看运行详情</a>
-          <a href="${{ github.server_url }}/${{ github.repository }}/releases/tag/${RELEASE_TAG}">查看 GitHub Release</a>
-          EOF
-          )
-
-          curl -fsS https://api.pushover.net/1/messages.json \
-            --data-urlencode "token=${PUSHOVER_TOKEN}" \
-            --data-urlencode "user=${PUSHOVER_USER}" \
-            --data-urlencode "title=${TITLE}" \
-            --data-urlencode "priority=${PRIORITY}" \
-            --data-urlencode "html=1" \
-            --data-urlencode "message=${MESSAGE}"
+    permissions:
+      actions: read
+    uses: ./.github/workflows/notify.yml
+    with:
+      phase: release
+      version: ${{ needs.prepare.outputs.version }}
+      release_tag: ${{ needs.prepare.outputs.tag || inputs.tag || github.ref_name }}
+      revision: ${{ needs.prepare.outputs.revision }}
+      results: >-
+        {"发布校验":"${{ needs.prepare.result }}","测试":"${{ needs.test.result }}",
+         "协议集成":"${{ needs.integration.result }}","加固":"${{ needs.hardening.result }}",
+         "三平台冒烟":"${{ needs.smoke.result }}","发布":"${{ needs.publish.result }}",
+         "Homebrew":"${{ needs.homebrew.result }}"}
+    secrets:
+      PUSHOVER_TOKEN: ${{ secrets.PUSHOVER_TOKEN }}
+      PUSHOVER_USER: ${{ secrets.PUSHOVER_USER }}

@@ -6,11 +6,11 @@ name: Protocol Integration
 # 端到端行为。Build 与 Release workflow 共用本 workflow，避免维护
 # 两份装配；远端发布门禁因此与 main 的持续集成使用同一套
 # integration 证据。SFTP / WebDAV 的真实协议栈测试由 in-process
-# server 覆盖、随 make check 运行，不在本 gate 内。
+# server 覆盖、随 make go-test 运行，不在本 gate 内。
 #
 # ref 为必填输入：可复用 workflow 的 github context 始终跟随调用方
 # 事件，checkout 不显式指定 ref 时会检出触发调用方的 commit。Build
-# 传入 github.sha，Release 传入发布 tag，保证"被验证的 commit ==
+# 传入 github.sha，Release 传入已校验的发布 SHA，保证"被验证的 commit ==
 # 被发布的 commit"。
 #
 # S3 与 SMB 拆成独立 job：Samba image / network 故障不会被误认为
@@ -47,10 +47,11 @@ jobs:
           ref: ${{ inputs.ref }}
 
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
           go-version: "1.27.x"
           check-latest: true
+          cache-dependency-path: go.sum
 
       # pull 重试以吸收瞬时限流；pgsty/silo:latest 为活维护的滚动 tag
       #（上游已无固定 RELEASE tag 可锚定）。
@@ -115,10 +116,11 @@ jobs:
           ref: ${{ inputs.ref }}
 
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
           go-version: "1.27.x"
           check-latest: true
+          cache-dependency-path: go.sum
 
       # 真实 Samba（smbd-only variant）：真实 TCP + SMB2/3 negotiate +
       # NTLMv2 + 真实文件系统。pull 重试语义与 S3 job 相同。镜像按
@@ -199,10 +201,11 @@ jobs:
           ref: ${{ inputs.ref }}
 
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
           go-version: "1.27.x"
           check-latest: true
+          cache-dependency-path: go.sum
 
       # --- nginx：autoindex_format json（推荐形态）。Remote 契约测试
       # 单独验证非空目录的 auto 探测；Copy/Mirror 矩阵使用显式 profile，

@@ -19,6 +19,12 @@ Windows 在 Git Bash 中设置 `RUNNER_OS=Windows`，程序路径改为 `./tinys
 
 [Build](../../.github/workflows/build.yml) 检查面向 main 的 PR 和 main 推送，纯文档改动跳过自动构建。main 推送和手动构建还会尝试将开发快照上传到 WebDAV。
 
+主分支构建使用 `CODECOV_TOKEN` 上传 backend 报告。测试和报告生成必须成功，上传故障不阻断构建。PR 运行相同检查，不上传到 Codecov 或 WebDAV，也不发送通知。
+
+[通知工作流](../../.github/workflows/notify.yml)按本次尝试汇总必需阶段、北京时间起止、耗时、任务累计时间和最慢任务。构建通知只在上传成功时附 Codecov 链接。发布成功时附实际标签的 Release 链接。缺少 `PUSHOVER_TOKEN` 或 `PUSHOVER_USER` 时跳过通知。
+
+构建与发布均不依赖 Actions Artifact。各平台独立安装锁定的 Web 依赖并编译。发布工作流锁定标签对应的提交，所有门禁使用同一提交。手动重试旧标签时，若只有 npm 锁文件且没有 `.node-version`，沿用 Node.js 24 和标签中的 npm 安装目标。发布前再次检查标签指向及六份归档的 SHA-256。
+
 仅在用户要求发布时执行以下步骤。
 
 1. 核对工作区和目标提交。将[更新日志](../../CHANGELOG.md)的 `[Unreleased]` 改为 `[X.Y.Z] - YYYY-MM-DD`。[发布说明脚本](../../scripts/release-notes.sh)只提取该版本段。

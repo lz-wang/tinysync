@@ -3,7 +3,7 @@ name: Hardening Gate
 # 可复用的 v0.9 hardening 质量门禁：可靠性 E2E（网络故障、crash 恢复、
 # 幂等）、10k 目录与 32 MiB 流式传输、数据库 restore、文件系统故障
 # 注入与短时 fuzz。Build 与 Release workflow 共用本 workflow；ref 为
-# 必填输入，语义与 integration.yml 一致——被验证的 commit 就是被
+# 必填输入。Build 传入 github.sha，Release 传入已校验的发布 SHA——被验证的 commit 就是被
 # 构建 / 发布的 commit。
 #
 # 不包含 benchmark：性能基准（make benchmark）只作优化依据，不使用
@@ -33,10 +33,11 @@ jobs:
           ref: ${{ inputs.ref }}
 
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
           go-version: "1.27.x"
           check-latest: true
+          cache-dependency-path: go.sum
 
       - name: Run hardening gate
         run: make hardening

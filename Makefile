@@ -6,8 +6,8 @@
 
 .PHONY: \
 	build build-all build-os package-os dist \
-	test coverage check format go-check go-test go-build \
-	setup clean version help ci integration integration-smb hardening benchmark \
+	test coverage check fmt format go-check go-test go-build \
+	setup clean version help ci-install ci integration integration-smb integration-http hardening benchmark \
 	benchmark-record benchmark-compare _install-benchstat \
 	web-install web-ci-install web-check web-lint web-typecheck web-test web-build web-format \
 	_build-platform _package-platform _check-platform \
@@ -186,7 +186,8 @@ _package-platform: _check-platform
 	echo "[tinysync] package $${os}/$${arch} -> $(DIST_DIR)/$$archive"
 
 ## Create six distribution archives, per-file .sha256 and checksums.txt in dist/.
-dist: clean web-build
+dist: clean
+	@$(MAKE) --no-print-directory web-build
 	@command -v "$(TAR)" >/dev/null 2>&1 || { echo "Error: tar is required"; exit 2; }
 	@command -v "$(ZIP)" >/dev/null 2>&1 || { echo "Error: zip is required"; exit 2; }
 	@set -eu; \
@@ -212,10 +213,23 @@ dist: clean web-build
 	} > "checksums.txt"
 	@echo "[tinysync] distributions -> $(DIST_DIR)/"
 
-## Run Go tests.
-test:
+## Run both suites. Coverage mode instruments the same Go package set once.
+test: go-test web-test
+
+GO_TEST_FLAGS := -timeout 30s
+ifeq ($(GO_COVERAGE),1)
+GO_TEST_FLAGS += -covermode=atomic -coverprofile="$(BACKEND_COVERAGE)"
+endif
+
+go-test:
 	@echo "[tinysync] test Go"
-	@$(GOENV) $(GO) test -timeout 30s ./...
+	@if [ "$(GO_COVERAGE)" = 1 ]; then mkdir -p "$(COVERAGE_DIR)"; fi
+	@$(GOENV) $(GO) test $(GO_TEST_FLAGS) $(GO_PACKAGES)
+	@if [ "$(GO_COVERAGE)" = 1 ]; then \
+		test -s "$(BACKEND_COVERAGE)" && \
+		$(GO) tool cover -html="$(BACKEND_COVERAGE)" -o "$(BACKEND_COVERAGE_HTML)" && \
+		$(GO) tool cover -func="$(BACKEND_COVERAGE)" | tail -1; \
+	fi
 
 ## Run protocol integration tests against a real S3 service / real
 ## GitHub. Usage: make integration TINYSYNC_IT_S3_ENDPOINT=http://localhost:9000 \
@@ -280,16 +294,7 @@ integration-http:
 
 ## Generate backend coverage files for Codecov and local inspection.
 coverage:
-	@mkdir -p "$(COVERAGE_DIR)"
-	@$(GOENV) $(GO) test \
-		-timeout 30s \
-		-covermode=atomic \
-		-coverprofile="$(BACKEND_COVERAGE)" \
-		./...
-	@$(GO) tool cover \
-		-html="$(BACKEND_COVERAGE)" \
-		-o "$(BACKEND_COVERAGE_HTML)"
-	@go tool cover -func="$(BACKEND_COVERAGE)" | tail -1
+	@$(MAKE) --no-print-directory go-test GO_COVERAGE=1
 
 ## Run the v0.9 hardening quality gate: full test suite with hardening
 ## scenarios (reliability E2E, 10k directory, 32MiB transfer, database
@@ -363,20 +368,12 @@ benchmark-compare: _install-benchstat
 _install-benchstat:
 	@$(GO) install golang.org/x/perf/cmd/benchstat@$(BENCHSTAT_VERSION)
 
-## Standard Go-side checks shared across repos (project-standards go.mk):
-## import format diff, go mod tidy/verify and go vet. The full gate with
-## Web checks and tests remains `make check`.
+## Read-only Go format, module and vet checks.
 go-check: _check-go-format _check-go-mod
 	@$(GOENV) $(GO) vet $(GO_PACKAGES)
 
-## Run read-only static checks and tests.
-## web-test 纳入 check：Vitest 用例（deep-link、组件状态一致性）与
-## Go 测试同一道 CI 门禁，避免只靠人工 pnpm test 才发现回归。
-## Go 部分（格式、mod、vet）复用 go-check，执行顺序与历史一致。
-check: go-check
-	@$(MAKE) --no-print-directory web-check
-	@$(MAKE) --no-print-directory web-test
-	@$(MAKE) --no-print-directory test
+## Run static checks for both stacks.
+check: go-check web-check
 
 _check-go-format:
 	@$(GOIMPORTS_REVISER) \
@@ -391,17 +388,16 @@ _check-go-mod:
 	@$(GO) mod tidy -diff
 	@$(GO) mod verify
 
-## Standard Go test entry (alias of `make test`).
-go-test: test
-
 ## Standard compile check of all Go packages: no webui tag, no Node
 ## dependency (embeds the fallback page). Web UI release builds stay on
 ## `make build` / `make build-os`.
 go-build:
 	@$(GOENV) $(GO) build $(GO_PACKAGES)
 
+format: fmt
+
 ## Format Go and Web sources.
-format:
+fmt:
 	@$(GOIMPORTS_REVISER) \
 		-rm-unused \
 		-format \
@@ -416,10 +412,15 @@ setup: _install-go-tools web-install
 _install-go-tools:
 	@$(GO) install github.com/incu6us/goimports-reviser/v3@$(GOIMPORTS_REVISER_VERSION)
 
-## Install deterministic dependencies and run all checks in CI.
-ci: _install-go-tools web-ci-install
+## Install pinned tools and locked dependencies.
+ci-install: _install-go-tools web-ci-install
 	@$(GO) mod download
+
+## Preserve stage order under make -j.
+ci: ci-install
 	@$(MAKE) --no-print-directory check
+	@$(MAKE) --no-print-directory test
+	@$(MAKE) --no-print-directory build
 
 ## Install Web dependencies locally.
 web-install:
@@ -482,14 +483,15 @@ help:
 	@echo "  make version        Print the resolved version"
 	@echo ""
 	@echo "Quality:"
-	@echo "  make format         Format Go and Web sources"
-	@echo "  make check          Static checks and tests"
+	@echo "  make fmt            Format Go and Web sources (alias: make format)"
+	@echo "  make check          Static checks for Go and Web"
 	@echo "  make go-check       Go-side checks of make check (format, mod tidy/verify, vet)"
-	@echo "  make go-test        Standard Go test entry (alias of make test)"
+	@echo "  make go-test        Run Go tests only"
 	@echo "  make go-build       Compile-check all Go packages (no webui tag, no Node)"
-	@echo "  make test           Run Go tests"
+	@echo "  make test           Run Go and Web tests (GO_COVERAGE=1 for Go coverage)"
 	@echo "  make coverage       Generate coverage (coverage/backend.*)"
-	@echo "  make ci             Deterministic install + all checks"
+	@echo "  make ci-install     Install pinned tools and locked dependencies"
+	@echo "  make ci             Install, check, test and build"
 	@echo "  make hardening      Hardening quality gate + short fuzz"
 	@echo "  make integration      Protocol integration (real S3/Samba/GitHub, env-gated)"
 	@echo "  make integration-smb  SMB integration (real Samba, env-gated)"
