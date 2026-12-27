@@ -59,18 +59,40 @@ jobs:
           package_json_file: web/package.json
 
       - name: Set up Node.js
+        id: node
         uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
 
+      - name: Cache pnpm hit
+        if: steps.node.outputs.cache-hit == 'true'
+        shell: bash
+        run: echo "pnpm cache hit"
+
+      - name: Cache pnpm miss
+        if: steps.node.outputs.cache-hit != 'true'
+        shell: bash
+        run: echo "pnpm cache miss"
+
       - name: Set up Go
+        id: go
         uses: actions/setup-go@v7
         with:
           go-version: "1.27.x"
           check-latest: true
           cache-dependency-path: go.sum
+
+      - name: Cache Go hit
+        if: steps.go.outputs.cache-hit == 'true'
+        shell: bash
+        run: echo "Go cache hit"
+
+      - name: Cache Go miss
+        if: steps.go.outputs.cache-hit != 'true'
+        shell: bash
+        run: echo "Go cache miss"
 
       # The build and smoke jobs compile the binaries. Instrument Go tests once.
       - run: make ci-install
@@ -151,18 +173,40 @@ jobs:
           package_json_file: web/package.json
 
       - name: Set up Node.js
+        id: node
         uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
 
+      - name: Cache pnpm hit
+        if: steps.node.outputs.cache-hit == 'true'
+        shell: bash
+        run: echo "pnpm cache hit"
+
+      - name: Cache pnpm miss
+        if: steps.node.outputs.cache-hit != 'true'
+        shell: bash
+        run: echo "pnpm cache miss"
+
       - name: Set up Go
+        id: go
         uses: actions/setup-go@v7
         with:
           go-version: "1.27.x"
           check-latest: true
           cache-dependency-path: go.sum
+
+      - name: Cache Go hit
+        if: steps.go.outputs.cache-hit == 'true'
+        shell: bash
+        run: echo "Go cache hit"
+
+      - name: Cache Go miss
+        if: steps.go.outputs.cache-hit != 'true'
+        shell: bash
+        run: echo "Go cache miss"
 
       - name: Install WebUI dependencies
         run: make web-ci-install
@@ -212,18 +256,40 @@ jobs:
           package_json_file: web/package.json
 
       - name: Set up Node.js
+        id: node
         uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
 
+      - name: Cache pnpm hit
+        if: steps.node.outputs.cache-hit == 'true'
+        shell: bash
+        run: echo "pnpm cache hit"
+
+      - name: Cache pnpm miss
+        if: steps.node.outputs.cache-hit != 'true'
+        shell: bash
+        run: echo "pnpm cache miss"
+
       - name: Set up Go
+        id: go
         uses: actions/setup-go@v7
         with:
           go-version: "1.27.x"
           check-latest: true
           cache-dependency-path: go.sum
+
+      - name: Cache Go hit
+        if: steps.go.outputs.cache-hit == 'true'
+        shell: bash
+        run: echo "Go cache hit"
+
+      - name: Cache Go miss
+        if: steps.go.outputs.cache-hit != 'true'
+        shell: bash
+        run: echo "Go cache miss"
 
       # 原生编译 + 原生执行：真正验证该平台可执行文件能启动并工作，
       # 比"linux 上交叉编译出 exe"更有价值。

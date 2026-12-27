@@ -47,11 +47,22 @@ jobs:
           ref: ${{ inputs.ref }}
 
       - name: Set up Go
+        id: go
         uses: actions/setup-go@v7
         with:
           go-version: "1.27.x"
           check-latest: true
           cache-dependency-path: go.sum
+
+      - name: Cache Go hit
+        if: steps.go.outputs.cache-hit == 'true'
+        shell: bash
+        run: echo "Go cache hit"
+
+      - name: Cache Go miss
+        if: steps.go.outputs.cache-hit != 'true'
+        shell: bash
+        run: echo "Go cache miss"
 
       # pull 重试以吸收瞬时限流；pgsty/silo:latest 为活维护的滚动 tag
       #（上游已无固定 RELEASE tag 可锚定）。
@@ -116,11 +127,22 @@ jobs:
           ref: ${{ inputs.ref }}
 
       - name: Set up Go
+        id: go
         uses: actions/setup-go@v7
         with:
           go-version: "1.27.x"
           check-latest: true
           cache-dependency-path: go.sum
+
+      - name: Cache Go hit
+        if: steps.go.outputs.cache-hit == 'true'
+        shell: bash
+        run: echo "Go cache hit"
+
+      - name: Cache Go miss
+        if: steps.go.outputs.cache-hit != 'true'
+        shell: bash
+        run: echo "Go cache miss"
 
       # 真实 Samba（smbd-only variant）：真实 TCP + SMB2/3 negotiate +
       # NTLMv2 + 真实文件系统。pull 重试语义与 S3 job 相同。镜像按
@@ -201,11 +223,22 @@ jobs:
           ref: ${{ inputs.ref }}
 
       - name: Set up Go
+        id: go
         uses: actions/setup-go@v7
         with:
           go-version: "1.27.x"
           check-latest: true
           cache-dependency-path: go.sum
+
+      - name: Cache Go hit
+        if: steps.go.outputs.cache-hit == 'true'
+        shell: bash
+        run: echo "Go cache hit"
+
+      - name: Cache Go miss
+        if: steps.go.outputs.cache-hit != 'true'
+        shell: bash
+        run: echo "Go cache miss"
 
       # --- nginx：autoindex_format json（推荐形态）。Remote 契约测试
       # 单独验证非空目录的 auto 探测；Copy/Mirror 矩阵使用显式 profile，

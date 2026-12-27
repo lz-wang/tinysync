@@ -33,11 +33,22 @@ jobs:
           ref: ${{ inputs.ref }}
 
       - name: Set up Go
+        id: go
         uses: actions/setup-go@v7
         with:
           go-version: "1.27.x"
           check-latest: true
           cache-dependency-path: go.sum
+
+      - name: Cache Go hit
+        if: steps.go.outputs.cache-hit == 'true'
+        shell: bash
+        run: echo "Go cache hit"
+
+      - name: Cache Go miss
+        if: steps.go.outputs.cache-hit != 'true'
+        shell: bash
+        run: echo "Go cache miss"
 
       - name: Run hardening gate
         run: make hardening
