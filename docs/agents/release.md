@@ -19,6 +19,10 @@ Windows 在 Git Bash 中设置 `RUNNER_OS=Windows`，程序路径改为 `./tinys
 
 [Build](../../.github/workflows/build.yml) 检查面向 main 的 PR 和 main 推送，纯文档改动跳过自动构建。main 推送和手动构建还会尝试将开发快照上传到 WebDAV。
 
+版本确定后，三平台原生冒烟、协议集成、加固和测试并行执行。测试通过后才能开始六平台交叉构建及快照上传。通知等待所有任务结束。
+
+构建任务分别缓存 Go 模块（GoMod）和编译结果（Go）。模块按运行系统、架构、实际 Go 版本、go.mod 和 go.sum 区分。Linux 由测试任务写入，macOS 和 Windows 由各自的原生任务写入。编译缓存还区分覆盖率、各协议、加固、原生和每个交叉目标。命中只表示恢复了对应目录。真实协议测试每次都运行。缓存缺失时，各任务自行下载和编译。
+
 主分支构建使用 `CODECOV_TOKEN` 上传 backend 报告。测试和报告生成必须成功，上传故障不阻断构建。PR 运行相同检查，不上传到 Codecov 或 WebDAV，也不发送通知。
 
 [通知工作流](../../.github/workflows/notify.yml)按本次尝试汇总必需阶段、北京时间起止、耗时、任务累计时间和最慢任务。通知还会列出所有任务都未运行的最长间隔和已记录的缓存命中次数。该间隔不包含其他任务运行期间的排队时间。工作流摘要按耗时列出各步骤。构建通知只在上传成功时附 Codecov 链接。发布成功时附实际标签的 Release 链接。缺少 `PUSHOVER_TOKEN` 或 `PUSHOVER_USER` 时跳过通知。

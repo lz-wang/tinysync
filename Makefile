@@ -255,7 +255,7 @@ integration:
 		TINYSYNC_IT_SMB_DOMAIN="$(TINYSYNC_IT_SMB_DOMAIN)" \
 		TINYSYNC_IT_GITHUB_REPO="$(TINYSYNC_IT_GITHUB_REPO)" \
 		TINYSYNC_IT_GITHUB_TOKEN="$(TINYSYNC_IT_GITHUB_TOKEN)" \
-		$(GO) test -timeout 300s -v -run 'TestIntegration' ./internal/e2e/
+		$(GO) test -count=1 -timeout 300s -v -run 'TestIntegration' ./internal/e2e/
 
 ## Run SMB integration tests against a real Samba service (real TCP +
 ## SMB2/3 negotiate + NTLMv2). Usage: make integration-smb \
@@ -272,7 +272,7 @@ integration-smb:
 		TINYSYNC_IT_SMB_USERNAME="$(TINYSYNC_IT_SMB_USERNAME)" \
 		TINYSYNC_IT_SMB_PASSWORD="$(TINYSYNC_IT_SMB_PASSWORD)" \
 		TINYSYNC_IT_SMB_DOMAIN="$(TINYSYNC_IT_SMB_DOMAIN)" \
-		$(GO) test -timeout 300s -v -run 'TestIntegrationSMB|TestSyncAcrossProtocols/smb' ./internal/e2e/
+		$(GO) test -count=1 -timeout 300s -v -run 'TestIntegrationSMB|TestSyncAcrossProtocols/smb' ./internal/e2e/
 
 ## Run HTTP file-server integration tests against a real nginx / Caddy /
 ## miniserve service. Usage: make integration-http \
@@ -290,7 +290,7 @@ integration-http:
 		TINYSYNC_IT_HTTP_USERNAME="$(TINYSYNC_IT_HTTP_USERNAME)" \
 		TINYSYNC_IT_HTTP_PASSWORD="$(TINYSYNC_IT_HTTP_PASSWORD)" \
 		TINYSYNC_IT_HTTP_FILE_LIMIT="$(TINYSYNC_IT_HTTP_FILE_LIMIT)" \
-		$(GO) test -timeout 300s -v -run 'TestIntegrationHTTP|TestSyncAcrossProtocols/http_real' ./internal/e2e/
+		$(GO) test -count=1 -timeout 300s -v -run 'TestIntegrationHTTP|TestSyncAcrossProtocols/http_real' ./internal/e2e/
 
 ## Generate backend coverage files for Codecov and local inspection.
 coverage:

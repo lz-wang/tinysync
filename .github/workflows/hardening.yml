@@ -38,15 +38,39 @@ jobs:
         with:
           go-version: "1.27.x"
           check-latest: true
-          cache-dependency-path: go.sum
+          cache: false
+
+      - name: Restore Go modules
+        id: modules
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ steps.go.outputs.GOMODCACHE }}
+          key: mod-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.mod', 'go.sum') }}
+
+      - name: Cache GoMod hit
+        if: steps.modules.outputs.cache-hit == 'true'
+        shell: bash
+        run: echo "GoMod cache hit"
+
+      - name: Cache GoMod miss
+        if: steps.modules.outputs.cache-hit != 'true'
+        shell: bash
+        run: echo "GoMod cache miss"
+
+      - name: Restore Go build cache
+        id: compiled
+        uses: actions/cache@v6
+        with:
+          path: ${{ steps.go.outputs.GOCACHE }}
+          key: build-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-${{ hashFiles('go.mod', 'go.sum') }}
 
       - name: Cache Go hit
-        if: steps.go.outputs.cache-hit == 'true'
+        if: steps.compiled.outputs.cache-hit == 'true'
         shell: bash
         run: echo "Go cache hit"
 
       - name: Cache Go miss
-        if: steps.go.outputs.cache-hit != 'true'
+        if: steps.compiled.outputs.cache-hit != 'true'
         shell: bash
         run: echo "Go cache miss"
 

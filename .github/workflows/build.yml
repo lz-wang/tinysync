@@ -53,12 +53,14 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Set up pnpm
+      - &pnpm
+        name: Set up pnpm
         uses: pnpm/action-setup@v6
         with:
           package_json_file: web/package.json
 
-      - name: Set up Node.js
+      - &node
+        name: Set up Node.js
         id: node
         uses: actions/setup-node@v7
         with:
@@ -66,31 +68,62 @@ jobs:
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
 
-      - name: Cache pnpm hit
+      - &pnpm-hit
+        name: Cache pnpm hit
         if: steps.node.outputs.cache-hit == 'true'
         shell: bash
         run: echo "pnpm cache hit"
 
-      - name: Cache pnpm miss
+      - &pnpm-miss
+        name: Cache pnpm miss
         if: steps.node.outputs.cache-hit != 'true'
         shell: bash
         run: echo "pnpm cache miss"
 
-      - name: Set up Go
+      - &go
+        name: Set up Go
         id: go
         uses: actions/setup-go@v7
         with:
           go-version: "1.27.x"
           check-latest: true
-          cache-dependency-path: go.sum
+          cache: false
 
-      - name: Cache Go hit
-        if: steps.go.outputs.cache-hit == 'true'
+      - name: Restore Go modules
+        id: modules
+        uses: actions/cache@v6
+        with:
+          path: ${{ steps.go.outputs.GOMODCACHE }}
+          key: mod-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.mod', 'go.sum') }}
+
+      - &gomod-hit
+        name: Cache GoMod hit
+        if: steps.modules.outputs.cache-hit == 'true'
+        shell: bash
+        run: echo "GoMod cache hit"
+
+      - &gomod-miss
+        name: Cache GoMod miss
+        if: steps.modules.outputs.cache-hit != 'true'
+        shell: bash
+        run: echo "GoMod cache miss"
+
+      - name: Restore Go build cache
+        id: compiled
+        uses: actions/cache@v6
+        with:
+          path: ${{ steps.go.outputs.GOCACHE }}
+          key: build-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-coverage-${{ hashFiles('go.mod', 'go.sum') }}
+
+      - &go-hit
+        name: Cache Go hit
+        if: steps.compiled.outputs.cache-hit == 'true'
         shell: bash
         run: echo "Go cache hit"
 
-      - name: Cache Go miss
-        if: steps.go.outputs.cache-hit != 'true'
+      - &go-miss
+        name: Cache Go miss
+        if: steps.compiled.outputs.cache-hit != 'true'
         shell: bash
         run: echo "Go cache miss"
 
@@ -167,46 +200,32 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v6
+      - *pnpm
+      - *node
+      - *pnpm-hit
+      - *pnpm-miss
+      - *go
+
+      - &modules
+        name: Restore Go modules
+        id: modules
+        uses: actions/cache/restore@v6
         with:
-          package_json_file: web/package.json
+          path: ${{ steps.go.outputs.GOMODCACHE }}
+          key: mod-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.mod', 'go.sum') }}
 
-      - name: Set up Node.js
-        id: node
-        uses: actions/setup-node@v7
+      - *gomod-hit
+      - *gomod-miss
+
+      - name: Restore Go build cache
+        id: compiled
+        uses: actions/cache@v6
         with:
-          node-version-file: .node-version
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
+          path: ${{ steps.go.outputs.GOCACHE }}
+          key: build-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-cross-${{ matrix.goos }}-${{ matrix.goarch }}-${{ hashFiles('go.mod', 'go.sum') }}
 
-      - name: Cache pnpm hit
-        if: steps.node.outputs.cache-hit == 'true'
-        shell: bash
-        run: echo "pnpm cache hit"
-
-      - name: Cache pnpm miss
-        if: steps.node.outputs.cache-hit != 'true'
-        shell: bash
-        run: echo "pnpm cache miss"
-
-      - name: Set up Go
-        id: go
-        uses: actions/setup-go@v7
-        with:
-          go-version: "1.27.x"
-          check-latest: true
-          cache-dependency-path: go.sum
-
-      - name: Cache Go hit
-        if: steps.go.outputs.cache-hit == 'true'
-        shell: bash
-        run: echo "Go cache hit"
-
-      - name: Cache Go miss
-        if: steps.go.outputs.cache-hit != 'true'
-        shell: bash
-        run: echo "Go cache miss"
+      - *go-hit
+      - *go-miss
 
       - name: Install WebUI dependencies
         run: make web-ci-install
@@ -241,7 +260,7 @@ jobs:
 
   smoke:
     name: Smoke ${{ matrix.os }}
-    needs: [prepare, test]
+    needs: prepare
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -250,46 +269,24 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v6
+      - *pnpm
+      - *node
+      - *pnpm-hit
+      - *pnpm-miss
+      - *go
+      - *modules
+      - *gomod-hit
+      - *gomod-miss
+
+      - name: Restore Go build cache
+        id: compiled
+        uses: actions/cache@v6
         with:
-          package_json_file: web/package.json
+          path: ${{ steps.go.outputs.GOCACHE }}
+          key: build-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-native-${{ hashFiles('go.mod', 'go.sum') }}
 
-      - name: Set up Node.js
-        id: node
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
-
-      - name: Cache pnpm hit
-        if: steps.node.outputs.cache-hit == 'true'
-        shell: bash
-        run: echo "pnpm cache hit"
-
-      - name: Cache pnpm miss
-        if: steps.node.outputs.cache-hit != 'true'
-        shell: bash
-        run: echo "pnpm cache miss"
-
-      - name: Set up Go
-        id: go
-        uses: actions/setup-go@v7
-        with:
-          go-version: "1.27.x"
-          check-latest: true
-          cache-dependency-path: go.sum
-
-      - name: Cache Go hit
-        if: steps.go.outputs.cache-hit == 'true'
-        shell: bash
-        run: echo "Go cache hit"
-
-      - name: Cache Go miss
-        if: steps.go.outputs.cache-hit != 'true'
-        shell: bash
-        run: echo "Go cache miss"
+      - *go-hit
+      - *go-miss
 
       # 原生编译 + 原生执行：真正验证该平台可执行文件能启动并工作，
       # 比"linux 上交叉编译出 exe"更有价值。
@@ -310,6 +307,14 @@ jobs:
           binary="./tinysync"
           if [[ "${RUNNER_OS}" == "Windows" ]]; then binary="./tinysync.exe"; fi
           bash scripts/smoke.sh "${binary}" "${VERSION}"
+
+      # Linux 模块缓存由 test 写入，其他两个系统只有各自的原生任务。
+      - name: Save native Go modules
+        if: runner.os != 'Linux' && steps.modules.outputs.cache-hit != 'true' && steps.modules.outputs.cache-primary-key != ''
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.go.outputs.GOMODCACHE }}
+          key: ${{ steps.modules.outputs.cache-primary-key }}
 
   notify:
     name: Pushover notification
