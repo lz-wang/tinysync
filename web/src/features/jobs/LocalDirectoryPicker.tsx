@@ -7,18 +7,14 @@ import {
     Button,
     Checkbox,
     CircularProgress,
-    Dialog,
     DialogActions,
     DialogContent,
-    DialogTitle,
     FormControlLabel,
     IconButton,
     List,
     ListItemButton,
     ListItemIcon,
     ListItemText,
-    Popover,
-    TextField,
     Tooltip,
     Typography,
 } from '@mui/material'
@@ -26,6 +22,8 @@ import { useCallback, useEffect, useState } from 'react'
 
 import type { LocalDirectoriesResponse } from '../../api'
 import { createLocalDirectory, listLocalDirectoriesWithOptions } from '../../api'
+import AppDialog from '../../app/AppDialog'
+import NewFolderDialog from '../files/NewFolderDialog'
 
 // LocalDirectoryPicker 浏览运行 TinySync 的主机目录；只列出可进入的目录，
 // 选择当前目录后把 canonical 路径交回 Job 表单。
@@ -46,17 +44,7 @@ export default function LocalDirectoryPicker({
     const [loading, setLoading] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [showHidden, setShowHidden] = useState(false)
-    const [folderAnchor, setFolderAnchor] = useState<HTMLElement | null>(null)
-    const [folderName, setFolderName] = useState('')
-    const [creatingFolder, setCreatingFolder] = useState(false)
-
-    // 「新建文件夹」弹出层打开时聚焦名称输入：input 挂载回调在 commit
-    // 阶段聚焦（弹出层打开即挂载），时机与原 autoFocus 一致，不触发
-    // jsx-a11y/no-autofocus。
-    const focusFolderInput = useCallback((node: HTMLInputElement | null) => {
-        if (node !== null) node.focus()
-    }, [])
-
+    const [folderOpen, setFolderOpen] = useState(false)
     const browse = useCallback((target: string, includeHidden: boolean) => {
         setLoading(true)
         setError(null)
@@ -87,35 +75,23 @@ export default function LocalDirectoryPicker({
         void run()
     }, [browse, initialPath, open])
 
-    const createFolder = async () => {
-        if (path === '' || folderName.trim() === '') {
-            return
-        }
-        setCreatingFolder(true)
-        setError(null)
-        try {
-            const created = await createLocalDirectory(path, folderName)
-            setFolderAnchor(null)
-            setFolderName('')
-            await browse(created.path, showHidden)
-        } catch (reason) {
-            setError(reason instanceof Error ? reason.message : String(reason))
-        } finally {
-            setCreatingFolder(false)
-        }
-    }
-
     return (
-        <Dialog
+        <AppDialog
+            title="选择本地目录"
+            icon={FolderOutlinedIcon}
             open={open}
             onClose={onClose}
-            maxWidth={false}
-            slotProps={{ paper: { sx: { width: '50vw', maxWidth: 'none', height: '80vh' } } }}
+            maxWidth="sm"
+            sx={{ '& .MuiDialog-paper': { height: 'min(640px,85dvh)' } }}
         >
-            <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 2, py: 1 }}>
-                <Typography component="span" variant="h6" sx={{ flexGrow: 1 }}>
-                    选择本地目录
-                </Typography>
+            <Box
+                sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    px: 2,
+                }}
+            >
                 <FormControlLabel
                     sx={{ mr: 0 }}
                     control={
@@ -138,13 +114,13 @@ export default function LocalDirectoryPicker({
                         <IconButton
                             aria-label="新建文件夹"
                             disabled={loading || path === ''}
-                            onClick={event => setFolderAnchor(event.currentTarget)}
+                            onClick={() => setFolderOpen(true)}
                         >
                             <CreateNewFolderOutlinedIcon />
                         </IconButton>
                     </span>
                 </Tooltip>
-            </DialogTitle>
+            </Box>
             <DialogContent
                 dividers
                 sx={{ minHeight: 0, display: 'flex', flexDirection: 'column', py: 1 }}
@@ -191,40 +167,16 @@ export default function LocalDirectoryPicker({
                     使用此目录
                 </Button>
             </DialogActions>
-            <Popover
-                open={folderAnchor !== null}
-                anchorEl={folderAnchor}
-                onClose={() => {
-                    setFolderAnchor(null)
-                    setFolderName('')
-                }}
-                anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-                transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-            >
-                <Box
-                    component="form"
-                    onSubmit={event => {
-                        event.preventDefault()
-                        void createFolder()
+            {folderOpen && (
+                <NewFolderDialog
+                    path={path}
+                    onClose={() => setFolderOpen(false)}
+                    create={async name => {
+                        const created = await createLocalDirectory(path, name)
+                        await browse(created.path, showHidden)
                     }}
-                    sx={{ display: 'flex', gap: 1, p: 1.5 }}
-                >
-                    <TextField
-                        size="small"
-                        label="文件夹名称"
-                        value={folderName}
-                        onChange={event => setFolderName(event.target.value)}
-                        inputRef={focusFolderInput}
-                    />
-                    <Button
-                        type="submit"
-                        variant="contained"
-                        disabled={creatingFolder || folderName.trim() === ''}
-                    >
-                        新建
-                    </Button>
-                </Box>
-            </Popover>
-        </Dialog>
+                />
+            )}
+        </AppDialog>
     )
 }

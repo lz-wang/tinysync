@@ -1,4 +1,5 @@
 import ArrowUpwardOutlinedIcon from '@mui/icons-material/ArrowUpwardOutlined'
+import CloudSymbol from '@mui/icons-material/CloudOutlined'
 import CreateNewFolderOutlinedIcon from '@mui/icons-material/CreateNewFolderOutlined'
 import FolderOutlinedIcon from '@mui/icons-material/FolderOutlined'
 import {
@@ -7,10 +8,8 @@ import {
     Button,
     Checkbox,
     CircularProgress,
-    Dialog,
     DialogActions,
     DialogContent,
-    DialogTitle,
     FormControlLabel,
     IconButton,
     List,
@@ -18,7 +17,6 @@ import {
     ListItemIcon,
     ListItemText,
     MenuItem,
-    Popover,
     TextField,
     Tooltip,
     Typography,
@@ -26,6 +24,8 @@ import {
 import { useCallback, useEffect, useState } from 'react'
 
 import { createRemoteDirectory, listRemoteFiles, listSources, type SourceResponse } from '../../api'
+import AppDialog from '../../app/AppDialog'
+import NewFolderDialog from './NewFolderDialog'
 
 // RemotePathPicker 与本地目录选择器采用同一尺寸与交互：只展示目录，默认
 // 隐藏点开头的条目，并可在当前远端目录创建直接子目录。readOnly 用于
@@ -52,18 +52,8 @@ export default function RemotePathPicker({
     const [loading, setLoading] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [showHidden, setShowHidden] = useState(false)
-    const [folderAnchor, setFolderAnchor] = useState<HTMLElement | null>(null)
-    const [folderName, setFolderName] = useState('')
-    const [creatingFolder, setCreatingFolder] = useState(false)
+    const [folderOpen, setFolderOpen] = useState(false)
     const activeSourceId = boundSourceId ?? pickedSourceId
-
-    // 「新建文件夹」弹出层打开时聚焦名称输入：input 挂载回调在 commit
-    // 阶段聚焦（弹出层打开即挂载），时机与原 autoFocus 一致，不触发
-    // jsx-a11y/no-autofocus。
-    const focusFolderInput = useCallback((node: HTMLInputElement | null) => {
-        if (node !== null) node.focus()
-    }, [])
-
     const browse = useCallback(async (sourceId: string, target: string, includeHidden: boolean) => {
         if (sourceId === '') return
         setLoading(true)
@@ -123,34 +113,24 @@ export default function RemotePathPicker({
     }, [activeSourceId, browse, initialPath, open])
 
     const parentPath = path === '/' ? '/' : path.slice(0, path.lastIndexOf('/')) || '/'
-    const createFolder = async () => {
-        if (activeSourceId === '' || folderName.trim() === '') return
-        setCreatingFolder(true)
-        setError(null)
-        try {
-            const created = await createRemoteDirectory(activeSourceId, path, folderName)
-            setFolderAnchor(null)
-            setFolderName('')
-            await browse(activeSourceId, created.path, showHidden)
-        } catch (reason) {
-            setError(reason instanceof Error ? reason.message : String(reason))
-        } finally {
-            setCreatingFolder(false)
-        }
-    }
-
     return (
-        <Dialog
+        <AppDialog
+            title="选择源端目录"
+            icon={CloudSymbol}
             open={open}
             onClose={onClose}
-            maxWidth={false}
+            maxWidth="sm"
             disableRestoreFocus
-            slotProps={{ paper: { sx: { width: '50vw', maxWidth: 'none', height: '80vh' } } }}
+            sx={{ '& .MuiDialog-paper': { height: 'min(640px,85dvh)' } }}
         >
-            <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 2, py: 1 }}>
-                <Typography component="span" variant="h6" sx={{ flexGrow: 1 }}>
-                    选择源端目录
-                </Typography>
+            <Box
+                sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    px: 2,
+                }}
+            >
                 <FormControlLabel
                     sx={{ mr: 0 }}
                     control={
@@ -172,14 +152,14 @@ export default function RemotePathPicker({
                             <IconButton
                                 aria-label="新建文件夹"
                                 disabled={loading || activeSourceId === ''}
-                                onClick={event => setFolderAnchor(event.currentTarget)}
+                                onClick={() => setFolderOpen(true)}
                             >
                                 <CreateNewFolderOutlinedIcon />
                             </IconButton>
                         </span>
                     </Tooltip>
                 )}
-            </DialogTitle>
+            </Box>
             <DialogContent
                 dividers
                 sx={{ minHeight: 0, display: 'flex', flexDirection: 'column', py: 1 }}
@@ -249,40 +229,16 @@ export default function RemotePathPicker({
                     使用此目录
                 </Button>
             </DialogActions>
-            <Popover
-                open={folderAnchor !== null}
-                anchorEl={folderAnchor}
-                onClose={() => {
-                    setFolderAnchor(null)
-                    setFolderName('')
-                }}
-                anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-                transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-            >
-                <Box
-                    component="form"
-                    onSubmit={event => {
-                        event.preventDefault()
-                        void createFolder()
+            {folderOpen && (
+                <NewFolderDialog
+                    path={path}
+                    onClose={() => setFolderOpen(false)}
+                    create={async name => {
+                        const created = await createRemoteDirectory(activeSourceId, path, name)
+                        await browse(activeSourceId, created.path, showHidden)
                     }}
-                    sx={{ display: 'flex', gap: 1, p: 1.5 }}
-                >
-                    <TextField
-                        size="small"
-                        label="文件夹名称"
-                        value={folderName}
-                        onChange={event => setFolderName(event.target.value)}
-                        inputRef={focusFolderInput}
-                    />
-                    <Button
-                        type="submit"
-                        variant="contained"
-                        disabled={creatingFolder || folderName.trim() === ''}
-                    >
-                        新建
-                    </Button>
-                </Box>
-            </Popover>
-        </Dialog>
+                />
+            )}
+        </AppDialog>
     )
 }

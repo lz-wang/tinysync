@@ -1,3 +1,4 @@
+import VpnKeySymbol from '@mui/icons-material/VpnKeyOutlined'
 import {
     Alert,
     Box,
@@ -5,7 +6,6 @@ import {
     Checkbox,
     DialogActions,
     DialogContent,
-    DialogTitle,
     FormControlLabel,
     FormGroup,
     Stack,
@@ -15,7 +15,7 @@ import {
 import { type FormEvent, useCallback, useState } from 'react'
 
 import type { APITokenScope, CreateAPITokenInput } from '../../api'
-import Dialog from '../settings/SettingsDialog'
+import AppDialog from '../../app/AppDialog'
 
 // scopeOptions 是可选 scope 及说明；admin 蕴含 read + run。
 const scopeOptions: Array<{ value: APITokenScope; label: string; hint: string }> = [
@@ -89,9 +89,15 @@ export default function CreateTokenDialog({ open, onClose, onCreated }: CreateTo
     }
 
     return (
-        <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
+        <AppDialog
+            title="创建 API 令牌"
+            icon={VpnKeySymbol}
+            open={open}
+            onClose={onClose}
+            maxWidth="xs"
+            fullWidth
+        >
             <Box component="form" onSubmit={event => void handleSubmit(event)}>
-                <DialogTitle>创建 API 令牌</DialogTitle>
                 <DialogContent>
                     <Stack spacing={2} sx={{ pt: 1 }}>
                         <TextField
@@ -159,6 +165,6 @@ export default function CreateTokenDialog({ open, onClose, onCreated }: CreateTo
                     </Button>
                 </DialogActions>
             </Box>
-        </Dialog>
+        </AppDialog>
     )
 }

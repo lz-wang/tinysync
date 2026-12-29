@@ -60,7 +60,11 @@ async function selectDstRegistry() {
     await waitFor(() => expect(screen.queryByRole('option')).toBeNull())
 }
 
+let trigger: HTMLButtonElement
 beforeEach(() => {
+    trigger = document.createElement('button')
+    document.body.append(trigger)
+    trigger.focus()
     mocked.listRegistries.mockResolvedValue([registry])
     mocked.createJob.mockResolvedValue({
         id: 'job-2',
@@ -75,11 +79,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-    // jsdom 中上个用例的 activeElement 残留会让 Dialog FocusTrap 在
-    // 卸载时对已分离节点调用 focus（MUI Modal 的 nodeToRestore），
-    // 先把焦点归还 body 再清理。
-    ;(document.activeElement as HTMLElement | null)?.blur?.()
     cleanup()
+    trigger.remove()
     vi.clearAllMocks()
 })
 
@@ -88,8 +89,10 @@ afterEach(() => {
 describe('JobDialog OCI 表单校验（R34）', () => {
     it('预填源镜像时类型锁定 oci，缺目标 Registry 时展示逐字段错误且不提交', async () => {
         renderDialog({ initialOciImages: ['nginx:1.27'] })
-        // 类型自动切到 OCI（select 展示值）。
-        expect(screen.getByText('OCI 镜像同步')).toBeTruthy()
+        // 类型自动切到 OCI。
+        expect(
+            screen.getByRole('button', { name: 'OCI 镜像同步' }).getAttribute('aria-pressed'),
+        ).toBe('true')
         fireEvent.change(screen.getByLabelText(/^名称/), { target: { value: '镜像任务' } })
         fireEvent.click(screen.getByRole('button', { name: '保存' }))
         expect(await screen.findByText('至少选择一个目标 Registry')).toBeTruthy()
@@ -148,14 +151,13 @@ describe('JobDialog OCI 表单校验（R34）', () => {
         })
     })
 
-    it('git 类型不可选：菜单项禁用（规划中）', async () => {
+    it('git 类型不可选：切换按钮禁用（规划中）', async () => {
         renderDialog()
-        fireEvent.mouseDown(screen.getByLabelText('任务类型'))
-        const gitOption = await screen.findByText('Git 仓库（规划中）')
-        expect(gitOption.closest('li')?.getAttribute('aria-disabled')).toBe('true')
-        // 关闭菜单，避免弹层残留到 cleanup。
-        fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
-        await waitFor(() => expect(screen.queryByText('Git 仓库（规划中）')).toBeNull())
+        expect(screen.getByRole('button', { name: 'Git（规划中）' }).hasAttribute('disabled')).toBe(
+            true,
+        )
+        fireEvent.click(screen.getByRole('button', { name: 'OCI 镜像同步' }))
+        expect(await screen.findByLabelText(/^源镜像/)).toBeTruthy()
     })
 })
 

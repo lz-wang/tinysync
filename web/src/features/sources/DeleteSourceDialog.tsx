@@ -1,15 +1,9 @@
-import {
-    Alert,
-    Button,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
-    Typography,
-} from '@mui/material'
+import DeleteSymbol from '@mui/icons-material/DeleteOutlined'
+import { Alert, Button, DialogActions, DialogContent, Typography } from '@mui/material'
 import { useState } from 'react'
 
 import { deleteSource, type SourceResponse } from '../../api'
+import AppDialog from '../../app/AppDialog'
 
 interface DeleteSourceDialogProps {
     // 待删除的 Source；null 表示对话框关闭。
@@ -55,8 +49,16 @@ export default function DeleteSourceDialog({
     }
 
     return (
-        <Dialog open={source !== null} onClose={onClose} maxWidth="xs" fullWidth>
-            <DialogTitle>删除同步源？</DialogTitle>
+        <AppDialog
+            title="删除同步源？"
+            icon={DeleteSymbol}
+            compact
+            tone="error"
+            open={source !== null}
+            onClose={onClose}
+            maxWidth="xs"
+            fullWidth
+        >
             <DialogContent>
                 <Typography>确认删除“{source?.name}”？不会删除源端文件。</Typography>
                 {error !== null && (
@@ -78,6 +80,6 @@ export default function DeleteSourceDialog({
                     {deleting ? '删除中…' : '删除'}
                 </Button>
             </DialogActions>
-        </Dialog>
+        </AppDialog>
     )
 }

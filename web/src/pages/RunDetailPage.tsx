@@ -59,7 +59,13 @@ export default function RunDetailPage() {
     const { runId } = useParams<{ runId: string }>()
     return <RunDetail key={runId} runId={runId} />
 }
-export function RunDetail({ runId, onClose }: { runId: string | undefined; onClose?: () => void }) {
+export function RunDetail({
+    runId,
+    embedded = false,
+}: {
+    runId: string | undefined
+    embedded?: boolean
+}) {
     const toast = useToast()
     const [run, setRun] = useState<RunRecordResponse | null>(null)
     usePageTitle(run && run.id === runId ? `${run.job_name} · 运行详情` : '运行详情')
@@ -152,14 +158,7 @@ export function RunDetail({ runId, onClose }: { runId: string | undefined; onClo
 
     return (
         <Stack spacing={2}>
-            {onClose ? (
-                <Stack direction="row" sx={{ justifyContent: 'space-between' }}>
-                    <Button onClick={onClose}>关闭详情</Button>
-                    <Button component={RouterLink} to={`/history/${runId}`}>
-                        打开详情页
-                    </Button>
-                </Stack>
-            ) : (
+            {!embedded && (
                 <Button
                     component={RouterLink}
                     to="/history"

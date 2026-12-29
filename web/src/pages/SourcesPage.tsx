@@ -1,5 +1,6 @@
 import AddOutlinedIcon from '@mui/icons-material/AddOutlined'
 import CloudOutlined from '@mui/icons-material/CloudOutlined'
+import DeleteSymbol from '@mui/icons-material/DeleteOutlined'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined'
 import FolderOutlined from '@mui/icons-material/FolderOutlined'
 import GitHub from '@mui/icons-material/GitHub'
@@ -14,10 +15,8 @@ import {
     Checkbox,
     Chip,
     CircularProgress,
-    Dialog,
     DialogActions,
     DialogContent,
-    DialogTitle,
     InputAdornment,
     MenuItem,
     Paper,
@@ -52,6 +51,7 @@ import {
     updateSource,
     type WebDAVConfig,
 } from '../api'
+import AppDialog from '../app/AppDialog'
 import { useToast } from '../app/toast'
 import { usePageTitle } from '../app/usePageTitle'
 import { Heading, NameCell, SortMenu } from '../app/Workspace'
@@ -244,13 +244,16 @@ function FileSources() {
                         setSources(prev => prev?.filter(source => source.id !== id) ?? null)
                     }}
                 />
-                <Dialog
+                <AppDialog
+                    title="删除已选同步源？"
+                    icon={DeleteSymbol}
+                    compact
+                    tone="error"
                     open={batchDeleting !== null}
                     onClose={() => setBatchDeleting(null)}
                     maxWidth="xs"
                     fullWidth
                 >
-                    <DialogTitle>删除已选同步源？</DialogTitle>
                     <DialogContent>
                         <Typography>
                             确认删除 {batchDeleting?.length ?? 0} 个同步源？不会删除源端文件。
@@ -266,7 +269,7 @@ function FileSources() {
                             删除
                         </Button>
                     </DialogActions>
-                </Dialog>
+                </AppDialog>
             </Stack>
         </Stack>
     )

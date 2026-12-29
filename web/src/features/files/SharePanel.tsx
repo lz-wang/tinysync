@@ -1,4 +1,5 @@
 import ContentCopyIcon from '@mui/icons-material/ContentCopy'
+import DeleteSymbol from '@mui/icons-material/DeleteOutlined'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined'
 import FolderOpenOutlinedIcon from '@mui/icons-material/FolderOpenOutlined'
 import FolderRoundedIcon from '@mui/icons-material/FolderRounded'
@@ -11,7 +12,6 @@ import {
     CircularProgress,
     DialogActions,
     DialogContent,
-    DialogTitle,
     IconButton,
     MenuItem,
     Stack,
@@ -25,10 +25,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { deleteShare, listShares, type ShareResponse, shareEntryURL, updateShare } from '../../api'
+import AppDialog from '../../app/AppDialog'
 import { copyText } from '../../app/clipboard'
 import { useToast } from '../../app/toast'
 import { formatDateTime } from '../history/shared'
-import Dialog from '../settings/SettingsDialog'
 import {
     EmptySettings,
     ListTools,
@@ -114,13 +114,16 @@ export default function SharePanel() {
                     共享列表加载失败。
                 </Typography>
             )}
-            <Dialog
+            <AppDialog
+                title="删除已选共享？"
+                icon={DeleteSymbol}
+                compact
+                tone="error"
                 open={deleting !== null}
                 onClose={removing ? undefined : () => setDeleting(null)}
                 maxWidth="xs"
                 fullWidth
             >
-                <DialogTitle>删除已选共享？</DialogTitle>
                 <DialogContent>
                     <Typography>
                         确定删除 {deleting?.length ?? 0}{' '}
@@ -140,7 +143,7 @@ export default function SharePanel() {
                         删除
                     </Button>
                 </DialogActions>
-            </Dialog>
+            </AppDialog>
         </Stack>
     )
 }

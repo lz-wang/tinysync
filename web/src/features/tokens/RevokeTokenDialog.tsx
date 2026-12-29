@@ -1,8 +1,9 @@
-import { Alert, Button, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material'
+import DeleteSymbol from '@mui/icons-material/DeleteOutlined'
+import { Alert, Button, DialogActions, DialogContent, Typography } from '@mui/material'
 import { useState } from 'react'
 
 import type { APITokenResponse } from '../../api'
-import Dialog from '../settings/SettingsDialog'
+import AppDialog from '../../app/AppDialog'
 
 interface RevokeTokenDialogProps {
     // 待撤销的 token；null 表示对话框关闭。
@@ -43,8 +44,16 @@ export default function RevokeTokenDialog({ token, onClose, onRevoked }: RevokeT
     }
 
     return (
-        <Dialog open={token !== null} onClose={onClose} maxWidth="xs" fullWidth>
-            <DialogTitle>撤销令牌？</DialogTitle>
+        <AppDialog
+            title="撤销令牌？"
+            icon={DeleteSymbol}
+            compact
+            tone="error"
+            open={token !== null}
+            onClose={onClose}
+            maxWidth="xs"
+            fullWidth
+        >
             <DialogContent>
                 <Typography>
                     撤销「{token?.name}」后，使用它的脚本将无法继续访问 API。此操作无法撤销。
@@ -68,6 +77,6 @@ export default function RevokeTokenDialog({ token, onClose, onRevoked }: RevokeT
                     {revoking ? '撤销中…' : '撤销'}
                 </Button>
             </DialogActions>
-        </Dialog>
+        </AppDialog>
     )
 }

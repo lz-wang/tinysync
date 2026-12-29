@@ -1,6 +1,7 @@
 import ArrowUpwardOutlinedIcon from '@mui/icons-material/ArrowUpwardOutlined'
 import ContentCopyOutlined from '@mui/icons-material/ContentCopyOutlined'
 import DownloadOutlinedIcon from '@mui/icons-material/DownloadOutlined'
+import FileIcon from '@mui/icons-material/InsertDriveFileOutlined'
 import MoreHoriz from '@mui/icons-material/MoreHoriz'
 import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined'
 import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined'
@@ -11,7 +12,7 @@ import {
     Button,
     Chip,
     CircularProgress,
-    Drawer,
+    DialogContent,
     IconButton,
     Link,
     MenuItem,
@@ -32,6 +33,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { FileEntry } from '../../api'
+import AppDialog from '../../app/AppDialog'
 import { copyText } from '../../app/clipboard'
 import { useToast } from '../../app/toast'
 import { NameCell } from '../../app/Workspace'
@@ -499,10 +501,23 @@ export default function ReadOnlyFileManager({
                     )}
                 </Box>
             )}
-            <Drawer anchor="bottom" open={compact && !!selectedEntry} onClose={() => setMore(null)}>
+            <AppDialog
+                title={selectedEntry?.name ?? ''}
+                icon={FileIcon}
+                maxWidth="xs"
+                open={compact && !!selectedEntry}
+                onClose={() => setMore(null)}
+            >
                 {selectedEntry && (
-                    <Box sx={{ p: 2, overflowWrap: 'anywhere' }}>
-                        <Typography variant="subtitle2">{selectedEntry.name}</Typography>
+                    <DialogContent
+                        sx={{
+                            '& .MuiButton-root': {
+                                width: '100%',
+                                justifyContent: 'flex-start',
+                                minHeight: 46,
+                            },
+                        }}
+                    >
                         {selectedEntry.kind === 'file' && (
                             <Button
                                 href={downloadURL(selectedEntry.path)}
@@ -515,10 +530,9 @@ export default function ReadOnlyFileManager({
                         <Box component="span" onClick={() => setMore(null)}>
                             {renderActions?.(selectedEntry)}
                         </Box>
-                        <Button onClick={() => setMore(null)}>关闭</Button>
-                    </Box>
+                    </DialogContent>
                 )}
-            </Drawer>
+            </AppDialog>
         </Stack>
     )
 }

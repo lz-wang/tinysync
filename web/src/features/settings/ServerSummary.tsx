@@ -1,4 +1,5 @@
 import ContentCopyRoundedIcon from '@mui/icons-material/ContentCopyRounded'
+import DnsSymbol from '@mui/icons-material/DnsOutlined'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import {
     Alert,
@@ -6,7 +7,6 @@ import {
     Button,
     DialogActions,
     DialogContent,
-    DialogTitle,
     IconButton,
     Paper,
     Stack,
@@ -22,9 +22,9 @@ import {
     updateServerSettings,
     type ServerSettings,
 } from '../../api'
+import AppDialog from '../../app/AppDialog'
 import { copyText } from '../../app/clipboard'
 import { useToast } from '../../app/toast'
-import Dialog from './SettingsDialog'
 import SettingsSection from './SettingsSection'
 
 export default function ServerSummary() {
@@ -129,7 +129,10 @@ export default function ServerSummary() {
                 </Alert>
             )}
             {draft && (
-                <Dialog
+                <AppDialog
+                    title="编辑服务器信息"
+                    icon={DnsSymbol}
+                    tone="secondary"
                     open
                     maxWidth="xs"
                     fullWidth
@@ -142,7 +145,6 @@ export default function ServerSummary() {
                             void save()
                         }}
                     >
-                        <DialogTitle>编辑服务器信息</DialogTitle>
                         <DialogContent>
                             <Stack spacing={2.5} sx={{ pt: 1 }}>
                                 {error && <Alert severity="error">{error}</Alert>}
@@ -179,7 +181,7 @@ export default function ServerSummary() {
                             </Button>
                         </DialogActions>
                     </Box>
-                </Dialog>
+                </AppDialog>
             )}
             <Paper
                 variant="outlined"

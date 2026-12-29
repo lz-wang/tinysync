@@ -1,15 +1,9 @@
-import {
-    Alert,
-    Button,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
-    Typography,
-} from '@mui/material'
+import DeleteSymbol from '@mui/icons-material/DeleteOutlined'
+import { Alert, Button, DialogActions, DialogContent, Typography } from '@mui/material'
 import { useState } from 'react'
 
 import { deleteJob, type JobResponse } from '../../api'
+import AppDialog from '../../app/AppDialog'
 
 interface DeleteJobDialogProps {
     // 待删除的 Job；null 表示对话框关闭。
@@ -52,8 +46,16 @@ export default function DeleteJobDialog({ job, onClose, onDeleted }: DeleteJobDi
     }
 
     return (
-        <Dialog open={job !== null} onClose={onClose} maxWidth="xs" fullWidth>
-            <DialogTitle>删除同步任务？</DialogTitle>
+        <AppDialog
+            title="删除同步任务？"
+            icon={DeleteSymbol}
+            compact
+            tone="error"
+            open={job !== null}
+            onClose={onClose}
+            maxWidth="xs"
+            fullWidth
+        >
             <DialogContent>
                 <Typography>确认删除“{job?.name}”？已下载到本地的文件会保留。</Typography>
                 {error !== null && (
@@ -75,6 +77,6 @@ export default function DeleteJobDialog({ job, onClose, onDeleted }: DeleteJobDi
                     {deleting ? '删除中…' : '删除'}
                 </Button>
             </DialogActions>
-        </Dialog>
+        </AppDialog>
     )
 }

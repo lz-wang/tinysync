@@ -1,8 +1,9 @@
-import { Alert, Box, Button, DialogContent, DialogTitle, Typography } from '@mui/material'
+import CheckCircleSymbol from '@mui/icons-material/CheckCircleOutlined'
+import { Alert, Box, Button, DialogActions, DialogContent, Typography } from '@mui/material'
 import { useState } from 'react'
 
+import AppDialog from '../../app/AppDialog'
 import { copyText } from '../../app/clipboard'
-import Dialog from '../settings/SettingsDialog'
 
 interface RawTokenDialogProps {
     // 待展示的 raw token；null 表示关闭。关闭后父组件必须清空
@@ -34,8 +35,15 @@ export default function RawTokenDialog({ token, onClose }: RawTokenDialogProps) 
     }
 
     return (
-        <Dialog open={token !== null} onClose={onClose} maxWidth="sm" fullWidth>
-            <DialogTitle>API 令牌已创建</DialogTitle>
+        <AppDialog
+            title="API 令牌已创建"
+            icon={CheckCircleSymbol}
+            tone="success"
+            open={token !== null}
+            onClose={onClose}
+            maxWidth="sm"
+            fullWidth
+        >
             <DialogContent>
                 <Alert severity="warning" sx={{ mb: 2 }}>
                     请立即复制并保存「{token?.name}」的完整令牌。关闭窗口后将无法再次查看。
@@ -51,8 +59,11 @@ export default function RawTokenDialog({ token, onClose }: RawTokenDialogProps) 
                 >
                     {token?.raw}
                 </Box>
+                <Typography variant="caption" color="text.secondary" sx={{ px: 3, pb: 2 }}>
+                    提示：数据库只保存 SHA-256 摘要，任何页面与 API 都不会再次返回完整令牌。
+                </Typography>
             </DialogContent>
-            <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, p: 2, pt: 0 }}>
+            <DialogActions>
                 <Button
                     variant="outlined"
                     onClick={() => void handleCopy()}
@@ -63,10 +74,7 @@ export default function RawTokenDialog({ token, onClose }: RawTokenDialogProps) 
                 <Button variant="contained" onClick={onClose}>
                     我已保存，关闭
                 </Button>
-            </Box>
-            <Typography variant="caption" color="text.secondary" sx={{ px: 3, pb: 2 }}>
-                提示：数据库只保存 SHA-256 摘要，任何页面与 API 都不会再次返回完整令牌。
-            </Typography>
-        </Dialog>
+            </DialogActions>
+        </AppDialog>
     )
 }

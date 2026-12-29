@@ -1,12 +1,11 @@
 import ContentCopyOutlinedIcon from '@mui/icons-material/ContentCopyOutlined'
 import OpenInNewIcon from '@mui/icons-material/OpenInNew'
+import ShareSymbol from '@mui/icons-material/ShareOutlined'
 import {
     Alert,
     Button,
-    Dialog,
     DialogActions,
     DialogContent,
-    DialogTitle,
     FormControlLabel,
     IconButton,
     Stack,
@@ -17,6 +16,7 @@ import {
 import { useState } from 'react'
 
 import { createShare, type ShareResponse, shareEntryURL } from '../../api'
+import AppDialog from '../../app/AppDialog'
 import { copyText } from '../../app/clipboard'
 
 // ShareDialog 是共享创建对话框：目标为 Local 浏览中选中的文件、
@@ -72,8 +72,14 @@ export default function ShareDialog({
     }
 
     return (
-        <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-            <DialogTitle>{created === null ? '共享' : '共享已创建'}</DialogTitle>
+        <AppDialog
+            title={created === null ? '共享' : '共享已创建'}
+            icon={ShareSymbol}
+            open={open}
+            onClose={onClose}
+            maxWidth="sm"
+            fullWidth
+        >
             <DialogContent>
                 {created !== null ? (
                     <Stack spacing={2} sx={{ mt: 1 }}>
@@ -157,6 +163,6 @@ export default function ShareDialog({
                     </Button>
                 )}
             </DialogActions>
-        </Dialog>
+        </AppDialog>
     )
 }

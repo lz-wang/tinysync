@@ -1,5 +1,7 @@
+import LockSymbol from '@mui/icons-material/LockOutlined'
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined'
 import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded'
+import PhotoCameraSymbol from '@mui/icons-material/PhotoCameraOutlined'
 import PhotoCameraOutlinedIcon from '@mui/icons-material/PhotoCameraOutlined'
 import {
     Avatar,
@@ -7,7 +9,6 @@ import {
     Button,
     DialogActions,
     DialogContent,
-    DialogTitle,
     Paper,
     Alert,
     Stack,
@@ -17,10 +18,10 @@ import {
 import { type ChangeEvent, useState } from 'react'
 
 import { updateProfile } from '../../api'
+import AppDialog from '../../app/AppDialog'
 import { useToast } from '../../app/toast'
 import { useAuth } from '../auth/AuthProvider'
 import ServerSummary from './ServerSummary'
-import Dialog from './SettingsDialog'
 import SettingsSection from './SettingsSection'
 import ThemeOptions from './ThemeOptions'
 
@@ -103,8 +104,14 @@ function AvatarDialog({ close }: DialogProps) {
         }
     }
     return (
-        <Dialog open maxWidth="xs" fullWidth onClose={busy ? undefined : close}>
-            <DialogTitle>编辑头像</DialogTitle>
+        <AppDialog
+            title="编辑头像"
+            icon={PhotoCameraSymbol}
+            open
+            maxWidth="xs"
+            fullWidth
+            onClose={busy ? undefined : close}
+        >
             <DialogContent>
                 {error && <Alert severity="error">{error}</Alert>}
                 <Stack sx={{ alignItems: 'center', gap: 2, pt: 1 }}>
@@ -163,7 +170,7 @@ function AvatarDialog({ close }: DialogProps) {
                     {busy ? '保存中…' : '保存'}
                 </Button>
             </DialogActions>
-        </Dialog>
+        </AppDialog>
     )
 }
 
@@ -191,8 +198,14 @@ function PasswordDialog({ close }: DialogProps) {
         }
     }
     return (
-        <Dialog open onClose={() => !saving && close()} fullWidth maxWidth="xs">
-            <DialogTitle>修改密码</DialogTitle>
+        <AppDialog
+            title="修改密码"
+            icon={LockSymbol}
+            open
+            onClose={() => !saving && close()}
+            fullWidth
+            maxWidth="xs"
+        >
             <DialogContent>
                 {error && <Alert severity="error">{error}</Alert>}
                 <Stack spacing={2} sx={{ pt: 1 }}>
@@ -239,7 +252,7 @@ function PasswordDialog({ close }: DialogProps) {
                     确认修改
                 </Button>
             </DialogActions>
-        </Dialog>
+        </AppDialog>
     )
 }
 function Profile() {

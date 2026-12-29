@@ -7,10 +7,8 @@ import {
     Button,
     DialogActions,
     DialogContent,
-    DialogTitle,
     IconButton,
     InputAdornment,
-    Menu,
     MenuItem,
     Paper,
     Stack,
@@ -20,7 +18,8 @@ import {
 } from '@mui/material'
 import { type ReactNode, useState } from 'react'
 
-import Dialog from './SettingsDialog'
+import ActionMenu from '../../app/ActionMenu'
+import AppDialog from '../../app/AppDialog'
 
 export const narrow = '@media (max-width: 759px), (min-width: 900px) and (max-width: 1059px)'
 
@@ -404,7 +403,7 @@ export function RowMenu({
             >
                 <MoreHorizRoundedIcon />
             </IconButton>
-            <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}>
+            <ActionMenu name={name} anchor={anchor} onClose={() => setAnchor(null)}>
                 {details && (
                     <MenuItem
                         onClick={() => {
@@ -428,23 +427,24 @@ export function RowMenu({
                         {label}
                     </MenuItem>
                 ))}
-            </Menu>
+            </ActionMenu>
             {details && open && (
-                <Dialog
+                <AppDialog
+                    title={name}
+                    icon={InfoOutlinedIcon}
                     open
                     onClose={() => setOpen(false)}
                     fullWidth
                     maxWidth="xs"
                     sx={{ overflowWrap: 'anywhere' }}
                 >
-                    <DialogTitle>{name}</DialogTitle>
                     <DialogContent>
                         <Stack spacing={1.5}>{details}</Stack>
                     </DialogContent>
                     <DialogActions>
                         <Button onClick={() => setOpen(false)}>关闭</Button>
                     </DialogActions>
-                </Dialog>
+                </AppDialog>
             )}
         </>
     )

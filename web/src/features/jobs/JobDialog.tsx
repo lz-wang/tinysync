@@ -1,15 +1,16 @@
 import AddIcon from '@mui/icons-material/Add'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined'
 import FolderOpenOutlinedIcon from '@mui/icons-material/FolderOpenOutlined'
+import SyncSymbol from '@mui/icons-material/SyncOutlined'
 import {
     Alert,
     Autocomplete,
     Box,
+    ToggleButton,
+    ToggleButtonGroup,
     Button,
-    Dialog,
     DialogActions,
     DialogContent,
-    DialogTitle,
     FormControlLabel,
     IconButton,
     MenuItem,
@@ -38,6 +39,8 @@ import {
     type UpdateJobInput,
     updateJob,
 } from '../../api'
+import AppDialog from '../../app/AppDialog'
+import { DialogOptions } from '../../app/DialogOptions'
 import RemotePathPicker from '../files/RemotePathPicker'
 import LocalDirectoryPicker from './LocalDirectoryPicker'
 
@@ -445,17 +448,17 @@ export default function JobDialog({
                 label="运行计划"
                 value={scheduleType}
                 onChange={e => setScheduleType(e.target.value as ScheduleType)}
-                helperText="自动触发与手动运行遵循相同安全规则"
             >
-                <MenuItem value="manual">手动 — 仅按需运行</MenuItem>
+                <MenuItem value="manual">手动运行</MenuItem>
                 <MenuItem value="once">单次 — 在指定时间运行</MenuItem>
                 <MenuItem value="interval">间隔 — 按固定周期运行</MenuItem>
                 <MenuItem value="cron">Cron — 五段表达式</MenuItem>
             </TextField>
-            {scheduleType === 'manual' && <Box />}
+
             {scheduleType === 'once' && (
                 <TextField
                     label="运行时间"
+                    sx={{ gridColumn: '1/-1' }}
                     type="datetime-local"
                     slotProps={{
                         input: { inputProps: { step: 1 } },
@@ -473,7 +476,7 @@ export default function JobDialog({
                     onChange={e => setIntervalEvery(e.target.value)}
                     placeholder="30m"
                     helperText="Go 时长，最小 1m（如 30m、6h）"
-                    sx={{ '& input': { fontFamily: 'monospace' } }}
+                    sx={{ gridColumn: '1/-1', '& input': { fontFamily: 'monospace' } }}
                 />
             )}
             {scheduleType === 'cron' && (
@@ -483,64 +486,77 @@ export default function JobDialog({
                     onChange={e => setCronExpression(e.target.value)}
                     placeholder="0 3 * * *"
                     helperText="标准五段表达式，使用运行机器所在时区"
-                    sx={{ minWidth: 0, '& input': { fontFamily: 'monospace' } }}
+                    sx={{ gridColumn: '1/-1', minWidth: 0, '& input': { fontFamily: 'monospace' } }}
                 />
             )}
         </>
     )
 
     return (
-        <Dialog
+        <AppDialog
+            title={job === null ? '创建同步任务' : '编辑同步任务'}
+            icon={SyncSymbol}
+            tone={kind === 'oci' ? 'secondary' : 'primary'}
             open={open}
             onClose={onClose}
             scroll="paper"
-            slotProps={{
-                paper: {
-                    sx: {
-                        width: '60vw',
-                        height: '80vh',
-                        maxWidth: 'none',
-                        maxHeight: 'none',
-                    },
-                },
-            }}
         >
-            <DialogTitle>{job === null ? '创建同步任务' : '编辑同步任务'}</DialogTitle>
-            <DialogContent sx={{ flex: 1, overflowY: 'auto' }}>
+            <DialogContent>
                 <Stack spacing={2} sx={{ pt: 1 }}>
                     {error !== null && <Alert severity="error">{error}</Alert>}
-                    <TextField
-                        label="名称"
-                        value={name}
-                        onChange={e => setName(e.target.value)}
-                        required
-                        inputRef={focusNameInput}
-                    />
-                    <TextField
-                        select
-                        label="任务类型"
-                        value={kind}
-                        onChange={e => {
-                            setKind(e.target.value as JobKind)
-                            setOciErrors({})
-                        }}
-                        disabled={job !== null}
-                        helperText={job !== null ? '任务类型创建后不可更改' : 'Git 仓库同步规划中'}
-                    >
-                        <MenuItem value="file">文件同步</MenuItem>
-                        <MenuItem value="oci">OCI 镜像同步</MenuItem>
-                        <MenuItem value="git" disabled>
-                            Git 仓库（规划中）
-                        </MenuItem>
-                    </TextField>
+                    {job === null && (
+                        <ToggleButtonGroup
+                            fullWidth
+                            exclusive
+                            size="small"
+                            value={kind}
+                            aria-label="任务类型"
+                            onChange={(_, next: JobKind | null) => {
+                                if (next) {
+                                    setKind(next)
+                                    setOciErrors({})
+                                }
+                            }}
+                            sx={{
+                                bgcolor: 'background.default',
+                                p: 0.5,
+                                borderRadius: 1.5,
+                                '& .MuiToggleButton-root': {
+                                    border: 0,
+                                    borderRadius: '8px',
+                                    fontSize: 13,
+                                    px: 0.5,
+                                },
+                                '& .MuiToggleButton-root.Mui-selected': {
+                                    color: 'primary.main',
+                                    bgcolor: 'action.selected',
+                                },
+                            }}
+                        >
+                            <ToggleButton value="file">文件同步</ToggleButton>
+                            <ToggleButton value="oci">OCI 镜像同步</ToggleButton>
+                            <ToggleButton value="git" disabled>
+                                Git（规划中）
+                            </ToggleButton>
+                        </ToggleButtonGroup>
+                    )}
                     {kind === 'file' ? (
                         <Box
                             sx={{
                                 display: 'grid',
-                                gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                                gridTemplateColumns: {
+                                    xs: 'repeat(2,minmax(0,1fr))',
+                                },
                                 gap: 2,
                             }}
                         >
+                            <TextField
+                                label="名称"
+                                value={name}
+                                onChange={e => setName(e.target.value)}
+                                required
+                                inputRef={focusNameInput}
+                            />
                             <TextField
                                 select
                                 label="同步源"
@@ -562,7 +578,6 @@ export default function JobDialog({
                                     }
                                 }}
                                 required
-                                helperText="从此同步源拉取源端文件"
                             >
                                 {sources.map(source => (
                                     <MenuItem key={source.id} value={source.id}>
@@ -572,118 +587,130 @@ export default function JobDialog({
                                 ))}
                             </TextField>
                             <TextField
-                                select
-                                label="同步规则"
-                                value={mode}
-                                onChange={e => setMode(e.target.value as JobMode)}
-                                helperText="镜像会删除源端已消失的受管理本地文件"
-                            >
-                                <MenuItem value="copy">复制 — 不删除本地文件</MenuItem>
-                                <MenuItem value="mirror">镜像 — 删除受管理本地文件</MenuItem>
-                            </TextField>
-                            <Box
+                                label="源端路径"
+                                value={remoteRoot}
+                                onChange={e => setRemoteRoot(e.target.value)}
+                                required
+                                disabled={githubDynamicRoot}
+                                placeholder="/photos"
+                                helperText={
+                                    githubDynamicRoot
+                                        ? '动态版本策略固定为 /，始终跟随最新选中版本'
+                                        : undefined
+                                }
                                 sx={{
-                                    display: 'flex',
-                                    gap: 1.5,
-                                    alignItems: 'flex-start',
+                                    gridColumn: '1 / -1',
                                     minWidth: 0,
+                                    '& input': { fontFamily: 'monospace' },
                                 }}
-                            >
-                                <TextField
-                                    label="源端路径"
-                                    value={remoteRoot}
-                                    onChange={e => setRemoteRoot(e.target.value)}
-                                    required
-                                    disabled={githubDynamicRoot}
-                                    placeholder="/photos"
-                                    helperText={
-                                        githubDynamicRoot
-                                            ? '动态版本策略固定为 /，始终跟随最新选中版本'
-                                            : '要同步的源端逻辑路径'
-                                    }
-                                    sx={{
-                                        flex: 1,
-                                        minWidth: 0,
-                                        '& input': { fontFamily: 'monospace' },
-                                    }}
-                                />
-                                <Button
-                                    variant="outlined"
-                                    size="large"
-                                    startIcon={<FolderOpenOutlinedIcon />}
-                                    onClick={() => setPickerOpen(true)}
-                                    disabled={githubDynamicRoot}
-                                    sx={{ mt: 0.5, minWidth: 104, height: 48, flexShrink: 0 }}
-                                >
-                                    浏览
-                                </Button>
-                            </Box>
+                                fullWidth
+                                slotProps={{
+                                    input: {
+                                        endAdornment: (
+                                            <IconButton
+                                                color="primary"
+                                                edge="end"
+                                                aria-label="浏览"
+                                                title="浏览源端路径"
+                                                onClick={() => setPickerOpen(true)}
+                                                disabled={githubDynamicRoot}
+                                            >
+                                                <FolderOpenOutlinedIcon fontSize="small" />
+                                            </IconButton>
+                                        ),
+                                    },
+                                }}
+                            />
                             {isGitHubSource && mode === 'mirror' && (
-                                <Alert severity="warning">
+                                <Alert severity="warning" sx={{ gridColumn: '1 / -1' }}>
                                     镜像模式 + GitHub Release：当新版本进入选择范围、旧版本退出后，
                                     旧版本的本地文件将被删除（版本清理）。如需永久保留旧版本，请使用
                                     复制模式。
                                 </Alert>
                             )}
-                            <Box
+                            <TextField
+                                label="本地根目录"
+                                value={localRoot}
+                                onChange={e => setLocalRoot(e.target.value)}
+                                required
+                                placeholder="/data/photos"
+                                helperText="自动创建缺失目录，不能与其他任务重叠"
                                 sx={{
-                                    display: 'flex',
-                                    gap: 1.5,
-                                    alignItems: 'flex-start',
+                                    gridColumn: '1 / -1',
                                     minWidth: 0,
+                                    '& input': { fontFamily: 'monospace' },
                                 }}
+                                fullWidth
+                                slotProps={{
+                                    input: {
+                                        endAdornment: (
+                                            <IconButton
+                                                color="primary"
+                                                edge="end"
+                                                aria-label="浏览"
+                                                title="浏览本地根目录"
+                                                onClick={() => setLocalPickerOpen(true)}
+                                            >
+                                                <FolderOpenOutlinedIcon fontSize="small" />
+                                            </IconButton>
+                                        ),
+                                    },
+                                }}
+                            />
+                            <TextField
+                                select
+                                label="同步规则"
+                                value={mode}
+                                onChange={e => setMode(e.target.value as JobMode)}
+                                helperText={
+                                    mode === 'mirror'
+                                        ? '镜像会删除源端已消失的受管理本地文件'
+                                        : undefined
+                                }
+                            >
+                                <MenuItem value="copy">复制模式</MenuItem>
+                                <MenuItem value="mirror">镜像模式</MenuItem>
+                            </TextField>
+                            {scheduleFields}
+                            <DialogOptions
+                                label="文件筛选"
+                                summary={includeText || excludeText ? '已设置规则' : '包含全部文件'}
                             >
                                 <TextField
-                                    label="本地根目录"
-                                    value={localRoot}
-                                    onChange={e => setLocalRoot(e.target.value)}
-                                    required
-                                    placeholder="/data/photos"
-                                    helperText="不存在时自动创建，且不能与其他任务重叠"
-                                    sx={{
-                                        flex: 1,
-                                        minWidth: 0,
-                                        '& input': { fontFamily: 'monospace' },
-                                    }}
+                                    label="包含规则"
+                                    value={includeText}
+                                    onChange={e => setIncludeText(e.target.value)}
+                                    multiline
+                                    minRows={3}
+                                    placeholder={isGitHubSource ? '**/*linux-amd64*' : '**/*.jpg'}
+                                    helperText={
+                                        isGitHubSource
+                                            ? '针对包含版本目录的相对路径：**/*linux-amd64* 匹配所有版本下的制品；单段 *.zip 无法命中版本子目录。留空包含全部'
+                                            : '每行一个 glob；留空包含全部'
+                                    }
+                                    sx={{ '& textarea': { fontFamily: 'monospace' } }}
                                 />
-                                <Button
-                                    variant="outlined"
-                                    size="large"
-                                    startIcon={<FolderOpenOutlinedIcon />}
-                                    onClick={() => setLocalPickerOpen(true)}
-                                    sx={{ mt: 0.5, minWidth: 104, height: 48, flexShrink: 0 }}
-                                >
-                                    浏览
-                                </Button>
-                            </Box>
-                            {scheduleFields}
-                            <TextField
-                                label="包含规则"
-                                value={includeText}
-                                onChange={e => setIncludeText(e.target.value)}
-                                multiline
-                                minRows={3}
-                                placeholder={isGitHubSource ? '**/*linux-amd64*' : '**/*.jpg'}
-                                helperText={
-                                    isGitHubSource
-                                        ? '针对包含版本目录的相对路径：**/*linux-amd64* 匹配所有版本下的制品；单段 *.zip 无法命中版本子目录。留空包含全部'
-                                        : '每行一个 glob；留空包含全部'
-                                }
-                                sx={{ '& textarea': { fontFamily: 'monospace' } }}
-                            />
-                            <TextField
-                                label="排除规则"
-                                value={excludeText}
-                                onChange={e => setExcludeText(e.target.value)}
-                                multiline
-                                minRows={3}
-                                placeholder={isGitHubSource ? '**/*.sig' : 'tmp/**'}
-                                helperText="每行一个 glob；排除优先"
-                                sx={{ '& textarea': { fontFamily: 'monospace' } }}
-                            />
+                                <TextField
+                                    label="排除规则"
+                                    value={excludeText}
+                                    onChange={e => setExcludeText(e.target.value)}
+                                    multiline
+                                    minRows={3}
+                                    placeholder={isGitHubSource ? '**/*.sig' : 'tmp/**'}
+                                    helperText="每行一个 glob；排除优先"
+                                    sx={{ '& textarea': { fontFamily: 'monospace' } }}
+                                />
+                            </DialogOptions>
                         </Box>
                     ) : (
                         <Stack spacing={2}>
+                            <TextField
+                                label="名称"
+                                value={name}
+                                onChange={e => setName(e.target.value)}
+                                required
+                                inputRef={focusNameInput}
+                            />
                             <Autocomplete
                                 multiple
                                 freeSolo
@@ -789,8 +816,15 @@ export default function JobDialog({
                                         <Stack
                                             key={`${platformSession}-${index}`}
                                             direction="row"
-                                            spacing={1}
-                                            sx={{ alignItems: 'center' }}
+                                            sx={{
+                                                display: 'grid',
+                                                gap: 1,
+                                                gridTemplateColumns: {
+                                                    xs: 'minmax(0,1fr) minmax(0,1.5fr)',
+                                                    sm: '1fr 1.5fr 1fr auto',
+                                                },
+                                                alignItems: 'center',
+                                            }}
                                         >
                                             <TextField
                                                 select
@@ -802,7 +836,6 @@ export default function JobDialog({
                                                         os: e.target.value || 'linux',
                                                     })
                                                 }
-                                                sx={{ flex: 1, minWidth: 96 }}
                                             >
                                                 <MenuItem value="linux">linux</MenuItem>
                                                 <MenuItem value="windows">windows</MenuItem>
@@ -822,7 +855,6 @@ export default function JobDialog({
                                                     (platform.architecture ?? '') === '' &&
                                                     ociErrors.platforms !== undefined
                                                 }
-                                                sx={{ flex: 2, minWidth: 120 }}
                                             >
                                                 <MenuItem value="">请选择…</MenuItem>
                                                 <MenuItem value="amd64">amd64</MenuItem>
@@ -840,7 +872,6 @@ export default function JobDialog({
                                                         variant: e.target.value,
                                                     })
                                                 }
-                                                sx={{ flex: 1, minWidth: 96 }}
                                             />
                                             <Tooltip title="移除">
                                                 <IconButton
@@ -904,6 +935,6 @@ export default function JobDialog({
                     setLocalPickerOpen(false)
                 }}
             />
-        </Dialog>
+        </AppDialog>
     )
 }

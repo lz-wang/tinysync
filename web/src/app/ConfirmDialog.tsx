@@ -1,12 +1,8 @@
-import {
-    Button,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogContentText,
-    DialogTitle,
-} from '@mui/material'
+import DeleteSymbol from '@mui/icons-material/DeleteOutlined'
+import { Button, DialogActions, DialogContent, DialogContentText } from '@mui/material'
 import type { ReactNode } from 'react'
+
+import AppDialog from './AppDialog'
 
 interface ConfirmDialogProps {
     open: boolean
@@ -34,8 +30,16 @@ export function ConfirmDialog({
     onClose,
 }: ConfirmDialogProps) {
     return (
-        <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
-            <DialogTitle>{title}</DialogTitle>
+        <AppDialog
+            title={title}
+            icon={DeleteSymbol}
+            compact
+            tone={confirmColor}
+            open={open}
+            onClose={onClose}
+            maxWidth="xs"
+            fullWidth
+        >
             <DialogContent>
                 <DialogContentText>{message}</DialogContentText>
             </DialogContent>
@@ -54,6 +58,6 @@ export function ConfirmDialog({
                     {confirmText}
                 </Button>
             </DialogActions>
-        </Dialog>
+        </AppDialog>
     )
 }

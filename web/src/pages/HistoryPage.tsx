@@ -1,9 +1,11 @@
+import HistoryIcon from '@mui/icons-material/History'
 import { useMediaQuery } from '@mui/material'
 import {
     Box,
     Button,
     CircularProgress,
-    Drawer,
+    DialogContent,
+    DialogActions,
     MenuItem,
     Pagination,
     Stack,
@@ -11,9 +13,11 @@ import {
     Typography,
 } from '@mui/material'
 import { useEffect, useState } from 'react'
+import { Link as RouterLink } from 'react-router-dom'
 
 import type { JobKind, RunRecordResponse } from '../api'
 import { type JobResponse, listJobs, listRuns, type RunState } from '../api'
+import AppDialog from '../app/AppDialog'
 import { useToast } from '../app/toast'
 import { usePageTitle } from '../app/usePageTitle'
 import { Heading } from '../app/Workspace'
@@ -210,17 +214,23 @@ export default function HistoryPage() {
                     </>
                 )}
             </Box>
-            <Drawer anchor="right" open={!!selected} onClose={() => setSelected('')}>
-                {selected && (
-                    <Box sx={{ width: 'min(760px,100vw)', p: 2, overflowWrap: 'anywhere' }}>
-                        <RunDetail
-                            key={selected}
-                            runId={selected}
-                            onClose={() => setSelected('')}
-                        />
-                    </Box>
-                )}
-            </Drawer>
+            <AppDialog
+                title="执行详情"
+                icon={HistoryIcon}
+                maxWidth="md"
+                open={!!selected}
+                onClose={() => setSelected('')}
+            >
+                <DialogContent>
+                    {selected && <RunDetail key={selected} runId={selected} embedded />}
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setSelected('')}>关闭详情</Button>
+                    <Button component={RouterLink} variant="contained" to={'/history/' + selected}>
+                        打开详情页
+                    </Button>
+                </DialogActions>
+            </AppDialog>
             {invalid ? (
                 <Typography color="error">结束日期不能早于开始日期</Typography>
             ) : runs === null && error === null ? (

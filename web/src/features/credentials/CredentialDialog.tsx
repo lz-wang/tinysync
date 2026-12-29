@@ -1,9 +1,9 @@
+import KeySymbol from '@mui/icons-material/KeyOutlined'
 import {
     Alert,
     Button,
     DialogActions,
     DialogContent,
-    DialogTitle,
     Stack,
     TextField,
     Typography,
@@ -11,7 +11,7 @@ import {
 import { useCallback, useState } from 'react'
 
 import { type CredentialResponse, createCredential, updateCredential } from '../../api'
-import Dialog from '../settings/SettingsDialog'
+import AppDialog from '../../app/AppDialog'
 
 interface CredentialDialogProps {
     open: boolean
@@ -108,8 +108,15 @@ export default function CredentialDialog({
     }
 
     return (
-        <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth disableRestoreFocus>
-            <DialogTitle>{credential === null ? '创建 SSH 凭据' : '编辑 SSH 凭据'}</DialogTitle>
+        <AppDialog
+            title={credential === null ? '创建 SSH 凭据' : '编辑 SSH 凭据'}
+            icon={KeySymbol}
+            open={open}
+            onClose={onClose}
+            maxWidth="sm"
+            fullWidth
+            disableRestoreFocus
+        >
             <DialogContent>
                 <Stack spacing={2} sx={{ pt: 1 }}>
                     {error !== null && <Alert severity="error">{error}</Alert>}
@@ -159,6 +166,6 @@ export default function CredentialDialog({
                     {saving ? '保存中…' : '保存'}
                 </Button>
             </DialogActions>
-        </Dialog>
+        </AppDialog>
     )
 }

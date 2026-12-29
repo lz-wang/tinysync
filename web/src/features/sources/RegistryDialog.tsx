@@ -1,11 +1,10 @@
+import DnsSymbol from '@mui/icons-material/DnsOutlined'
 import {
     Alert,
     Button,
     Checkbox,
-    Dialog,
     DialogActions,
     DialogContent,
-    DialogTitle,
     FormControlLabel,
     MenuItem,
     Stack,
@@ -23,6 +22,8 @@ import {
     type UpdateRegistryInput,
     updateRegistry,
 } from '../../api'
+import AppDialog from '../../app/AppDialog'
+import { DialogOptions } from '../../app/DialogOptions'
 
 interface RegistryDialogProps {
     open: boolean
@@ -252,16 +253,23 @@ export default function RegistryDialog({
     } as const
 
     return (
-        <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
-            <DialogTitle>
-                {registry === null
+        <AppDialog
+            title={
+                registry === null
                     ? form.kind === 'primary'
                         ? '添加 Registry'
                         : '添加加速源'
                     : form.kind === 'primary'
                       ? '编辑 Registry'
-                      : '编辑加速源'}
-            </DialogTitle>
+                      : '编辑加速源'
+            }
+            icon={DnsSymbol}
+            tone="secondary"
+            open={open}
+            onClose={onClose}
+            fullWidth
+            maxWidth="sm"
+        >
             <DialogContent dividers>
                 <Stack spacing={2.25} sx={{ pt: 1 }}>
                     {error !== null && <Alert severity="error">{error}</Alert>}
@@ -271,7 +279,6 @@ export default function RegistryDialog({
                             label="类型"
                             value={form.kind}
                             onChange={e => setField('kind', e.target.value as RegistryKind)}
-                            helperText="primary 是同步目标；mirror 是上游主机的加速器"
                         >
                             <MenuItem value="primary">Registry（同步目标）</MenuItem>
                             <MenuItem value="mirror">加速源（上游镜像加速）</MenuItem>
@@ -328,40 +335,61 @@ export default function RegistryDialog({
                             label="清除已保存的密码"
                         />
                     )}
-                    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-                        <Tooltip
-                            {...switchTooltipProps}
-                            title="通过 HTTPS 连接时跳过服务器证书校验，连接仍使用 TLS 加密。适用于自签证书的内网服务；关闭时正常验证证书。"
-                        >
-                            <FormControlLabel
-                                control={
-                                    <Switch
-                                        checked={form.insecureSkipVerify}
-                                        onChange={e =>
-                                            setField('insecureSkipVerify', e.target.checked)
-                                        }
-                                    />
-                                }
-                                label="跳过 TLS 证书校验"
-                            />
-                        </Tooltip>
-                        <Tooltip
-                            {...switchTooltipProps}
-                            title="通过明文 HTTP 连接 Registry，适用于未配置 TLS 的内网服务。示例：仓库仅提供 http://registry.lan:5000 时开启。"
-                        >
-                            <FormControlLabel
-                                control={
-                                    <Switch
-                                        checked={form.plainHTTP}
-                                        onChange={e => setField('plainHTTP', e.target.checked)}
-                                    />
-                                }
-                                label="使用 Plain HTTP"
-                            />
-                        </Tooltip>
-                    </Stack>
+                    <DialogOptions
+                        label="连接安全"
+                        summary={
+                            form.plainHTTP
+                                ? '明文 HTTP'
+                                : form.insecureSkipVerify
+                                  ? 'HTTPS · 跳过证书校验'
+                                  : 'HTTPS · 校验证书'
+                        }
+                    >
+                        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+                            <Tooltip
+                                {...switchTooltipProps}
+                                title="通过 HTTPS 连接时跳过服务器证书校验，连接仍使用 TLS 加密。适用于自签证书的内网服务；关闭时正常验证证书。"
+                            >
+                                <FormControlLabel
+                                    control={
+                                        <Switch
+                                            checked={form.insecureSkipVerify}
+                                            onChange={e =>
+                                                setField('insecureSkipVerify', e.target.checked)
+                                            }
+                                        />
+                                    }
+                                    label="跳过 TLS 证书校验"
+                                />
+                            </Tooltip>
+                            <Tooltip
+                                {...switchTooltipProps}
+                                title="通过明文 HTTP 连接 Registry，适用于未配置 TLS 的内网服务。示例：仓库仅提供 http://registry.lan:5000 时开启。"
+                            >
+                                <FormControlLabel
+                                    control={
+                                        <Switch
+                                            checked={form.plainHTTP}
+                                            onChange={e => setField('plainHTTP', e.target.checked)}
+                                        />
+                                    }
+                                    label="使用 Plain HTTP"
+                                />
+                            </Tooltip>
+                        </Stack>
+                    </DialogOptions>
                     {isPrimary ? (
-                        <>
+                        <DialogOptions
+                            label="镜像路径规则"
+                            invalid={!!errors.pathSeparator}
+                            summary={
+                                form.pathTransformEnabled
+                                    ? '启用转换'
+                                    : form.stripText
+                                      ? '移除指定前缀'
+                                      : '保留源前缀'
+                            }
+                        >
                             <TextField
                                 label="移除源 Registry 前缀"
                                 value={form.stripText}
@@ -411,7 +439,7 @@ export default function RegistryDialog({
                                     </TextField>
                                 </Stack>
                             )}
-                        </>
+                        </DialogOptions>
                     ) : (
                         <TextField
                             label="加速地址"
@@ -436,6 +464,6 @@ export default function RegistryDialog({
                     {saving ? '保存中…' : '保存'}
                 </Button>
             </DialogActions>
-        </Dialog>
+        </AppDialog>
     )
 }

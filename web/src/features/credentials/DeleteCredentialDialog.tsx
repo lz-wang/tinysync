@@ -1,9 +1,9 @@
+import DeleteSymbol from '@mui/icons-material/DeleteOutlined'
 import {
     Alert,
     Button,
     DialogActions,
     DialogContent,
-    DialogTitle,
     List,
     ListItem,
     ListItemText,
@@ -12,7 +12,7 @@ import {
 import { useState } from 'react'
 
 import { type CredentialResponse, deleteCredential, type SourceResponse } from '../../api'
-import Dialog from '../settings/SettingsDialog'
+import AppDialog from '../../app/AppDialog'
 
 interface DeleteCredentialDialogProps {
     // 待删除的凭据；null 表示对话框关闭。
@@ -70,14 +70,17 @@ export default function DeleteCredentialDialog({
     }
 
     return (
-        <Dialog
+        <AppDialog
+            title="删除凭据？"
+            icon={DeleteSymbol}
+            compact
+            tone="error"
             open={credential !== null}
             onClose={onClose}
             maxWidth="xs"
             fullWidth
             disableRestoreFocus
         >
-            <DialogTitle>删除凭据？</DialogTitle>
             <DialogContent>
                 <Typography>确认删除“{credential?.name}”？此操作不可撤销。</Typography>
                 {referencing.length > 0 && (
@@ -113,6 +116,6 @@ export default function DeleteCredentialDialog({
                     {deleting ? '删除中…' : '删除'}
                 </Button>
             </DialogActions>
-        </Dialog>
+        </AppDialog>
     )
 }

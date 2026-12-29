@@ -1,15 +1,15 @@
 import FolderOpenOutlinedIcon from '@mui/icons-material/FolderOpenOutlined'
 import KeyOutlinedIcon from '@mui/icons-material/KeyOutlined'
 import NetworkCheckOutlinedIcon from '@mui/icons-material/NetworkCheckOutlined'
+import StorageSymbol from '@mui/icons-material/StorageOutlined'
 import {
     Alert,
     Box,
+    IconButton,
     Button,
     Chip,
-    Dialog,
     DialogActions,
     DialogContent,
-    DialogTitle,
     FormControl,
     FormControlLabel,
     InputLabel,
@@ -42,6 +42,8 @@ import {
     updateSource,
     type WebDAVConfig,
 } from '../../api'
+import AppDialog from '../../app/AppDialog'
+import { DialogOptions } from '../../app/DialogOptions'
 import { useToast } from '../../app/toast'
 import RemotePathPicker from '../files/RemotePathPicker'
 import LocalDirectoryPicker from '../jobs/LocalDirectoryPicker'
@@ -674,51 +676,53 @@ export default function SourceDialog({ open, source, onClose, onSaved }: SourceD
     }
 
     return (
-        <Dialog
+        <AppDialog
+            title={source === null ? '创建同步源' : '编辑同步源'}
+            icon={StorageSymbol}
             open={open}
             onClose={onClose}
             scroll="paper"
             disableRestoreFocus
-            slotProps={{
-                paper: {
-                    sx: {
-                        width: '60vw',
-                        height: '80vh',
-                        maxWidth: 'none',
-                        maxHeight: 'none',
-                    },
-                },
-            }}
         >
-            <DialogTitle>{source === null ? '创建同步源' : '编辑同步源'}</DialogTitle>
-            <DialogContent sx={{ flex: 1, overflowY: 'auto' }}>
+            <DialogContent>
                 <Stack spacing={2} sx={{ pt: 1 }}>
                     {error !== null && <Alert severity="error">{error}</Alert>}
-                    <TextField
-                        label="名称"
-                        value={name}
-                        onChange={e => setName(e.target.value)}
-                        required
-                        inputRef={focusNameInput}
-                    />
-                    <FormControl fullWidth>
-                        <InputLabel id="source-type-label">类型</InputLabel>
-                        <Select
-                            labelId="source-type-label"
-                            value={type}
-                            label="类型"
-                            disabled={source !== null}
-                            onChange={e => setType(e.target.value as SourceType)}
-                        >
-                            <MenuItem value="webdav">WebDAV</MenuItem>
-                            <MenuItem value="s3">S3</MenuItem>
-                            <MenuItem value="sftp">SFTP</MenuItem>
-                            <MenuItem value="smb">SMB (SMB2/SMB3)</MenuItem>
-                            <MenuItem value="github_release">GitHub Release</MenuItem>
-                            <MenuItem value="local">本地文件</MenuItem>
-                            <MenuItem value="http">HTTP 文件服务</MenuItem>
-                        </Select>
-                    </FormControl>
+                    <Box
+                        sx={{
+                            display: 'grid',
+                            gap: 1.5,
+                            gridTemplateColumns: {
+                                xs: 'minmax(0,1fr) minmax(0,1.1fr)',
+                                sm: '1fr 1fr',
+                            },
+                        }}
+                    >
+                        <TextField
+                            label="名称"
+                            value={name}
+                            onChange={e => setName(e.target.value)}
+                            required
+                            inputRef={focusNameInput}
+                        />
+                        <FormControl fullWidth>
+                            <InputLabel id="source-type-label">类型</InputLabel>
+                            <Select
+                                labelId="source-type-label"
+                                value={type}
+                                label="类型"
+                                disabled={source !== null}
+                                onChange={e => setType(e.target.value as SourceType)}
+                            >
+                                <MenuItem value="webdav">WebDAV</MenuItem>
+                                <MenuItem value="s3">S3</MenuItem>
+                                <MenuItem value="sftp">SFTP</MenuItem>
+                                <MenuItem value="smb">SMB (SMB2/SMB3)</MenuItem>
+                                <MenuItem value="github_release">GitHub Release</MenuItem>
+                                <MenuItem value="local">本地文件</MenuItem>
+                                <MenuItem value="http">HTTP 文件服务</MenuItem>
+                            </Select>
+                        </FormControl>
+                    </Box>
                     {source !== null && (
                         <Typography variant="caption" color="text.secondary">
                             创建后不能修改同步源类型。
@@ -726,34 +730,33 @@ export default function SourceDialog({ open, source, onClose, onSaved }: SourceD
                     )}
 
                     {type === 'local' && (
-                        <Box
-                            sx={{
-                                display: 'flex',
-                                gap: 1.5,
-                                alignItems: 'flex-start',
-                                minWidth: 0,
+                        <TextField
+                            label="源根目录"
+                            value={local.root}
+                            onChange={e => setLocal({ root: e.target.value })}
+                            required
+
+                            placeholder="/data/photos"
+                            helperText="运行 TinySync 的主机目录；请选择已有目录。"
+                            sx={{ '& input': { fontFamily: 'monospace' } }}
+                            fullWidth
+                            slotProps={{
+                                input: {
+                                    endAdornment: (
+                                        <IconButton
+                                            color="primary"
+                                            edge="end"
+                                            aria-label="浏览"
+                                            title="浏览源根目录"
+                                            onClick={() => setLocalPickerOpen(true)}
+                                            disabled={saving}
+                                        >
+                                            <FolderOpenOutlinedIcon fontSize="small" />
+                                        </IconButton>
+                                    ),
+                                },
                             }}
-                        >
-                            <TextField
-                                label="源根目录"
-                                value={local.root}
-                                onChange={e => setLocal({ root: e.target.value })}
-                                required
-                                fullWidth
-                                placeholder="/data/photos"
-                                helperText="运行 TinySync 的主机目录；请选择已有目录。"
-                                sx={{ '& input': { fontFamily: 'monospace' } }}
-                            />
-                            <Button
-                                variant="outlined"
-                                startIcon={<FolderOpenOutlinedIcon />}
-                                onClick={() => setLocalPickerOpen(true)}
-                                disabled={saving}
-                                sx={{ minWidth: 112, height: 56 }}
-                            >
-                                浏览
-                            </Button>
-                        </Box>
+                        />
                     )}
                     {type === 'webdav' && (
                         <>
@@ -779,7 +782,10 @@ export default function SourceDialog({ open, source, onClose, onSaved }: SourceD
                             <Box
                                 sx={{
                                     display: 'grid',
-                                    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                                    gridTemplateColumns: {
+                                        xs: 'minmax(0,1fr)',
+                                        sm: 'repeat(2, minmax(0, 1fr))',
+                                    },
                                     gap: 2,
                                 }}
                             >
@@ -808,7 +814,10 @@ export default function SourceDialog({ open, source, onClose, onSaved }: SourceD
                             <Box
                                 sx={{
                                     display: 'grid',
-                                    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                                    gridTemplateColumns: {
+                                        xs: 'minmax(0,1fr)',
+                                        sm: 'repeat(2, minmax(0, 1fr))',
+                                    },
                                     gap: 2,
                                 }}
                             >
@@ -830,7 +839,10 @@ export default function SourceDialog({ open, source, onClose, onSaved }: SourceD
                             <Box
                                 sx={{
                                     display: 'grid',
-                                    gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) auto',
+                                    gridTemplateColumns: {
+                                        xs: 'minmax(0,1fr)',
+                                        sm: 'minmax(0, 1fr) minmax(0, 1fr) auto',
+                                    },
                                     gap: 2,
                                     alignItems: 'center',
                                 }}
@@ -864,7 +876,10 @@ export default function SourceDialog({ open, source, onClose, onSaved }: SourceD
                             <Box
                                 sx={{
                                     display: 'grid',
-                                    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                                    gridTemplateColumns: {
+                                        xs: 'minmax(0,1fr)',
+                                        sm: 'repeat(2, minmax(0, 1fr))',
+                                    },
                                     gap: 2,
                                 }}
                             >
@@ -893,7 +908,10 @@ export default function SourceDialog({ open, source, onClose, onSaved }: SourceD
                             <Box
                                 sx={{
                                     display: 'grid',
-                                    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                                    gridTemplateColumns: {
+                                        xs: 'minmax(0,1fr) 92px',
+                                        sm: 'repeat(2, minmax(0, 1fr))',
+                                    },
                                     gap: 2,
                                 }}
                             >
@@ -916,7 +934,10 @@ export default function SourceDialog({ open, source, onClose, onSaved }: SourceD
                             <Box
                                 sx={{
                                     display: 'grid',
-                                    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                                    gridTemplateColumns: {
+                                        xs: 'minmax(0,1fr)',
+                                        sm: 'repeat(2, minmax(0, 1fr))',
+                                    },
                                     gap: 2,
                                 }}
                             >
@@ -1009,7 +1030,10 @@ export default function SourceDialog({ open, source, onClose, onSaved }: SourceD
                             <Box
                                 sx={{
                                     display: 'grid',
-                                    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                                    gridTemplateColumns: {
+                                        xs: 'minmax(0,1fr)',
+                                        sm: 'repeat(2, minmax(0, 1fr))',
+                                    },
                                     gap: 2,
                                 }}
                             >
@@ -1064,7 +1088,10 @@ export default function SourceDialog({ open, source, onClose, onSaved }: SourceD
                                 <Box
                                     sx={{
                                         display: 'grid',
-                                        gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                                        gridTemplateColumns: {
+                                            xs: 'minmax(0,1fr)',
+                                            sm: 'repeat(2, minmax(0, 1fr))',
+                                        },
                                         gap: 2,
                                     }}
                                 >
@@ -1120,7 +1147,10 @@ export default function SourceDialog({ open, source, onClose, onSaved }: SourceD
                             <Box
                                 sx={{
                                     display: 'grid',
-                                    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                                    gridTemplateColumns: {
+                                        xs: 'minmax(0,1fr) 92px',
+                                        sm: 'repeat(2, minmax(0, 1fr))',
+                                    },
                                     gap: 2,
                                 }}
                             >
@@ -1143,7 +1173,10 @@ export default function SourceDialog({ open, source, onClose, onSaved }: SourceD
                             <Box
                                 sx={{
                                     display: 'grid',
-                                    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                                    gridTemplateColumns: {
+                                        xs: 'repeat(2,minmax(0,1fr))',
+                                        sm: 'repeat(2, minmax(0, 1fr))',
+                                    },
                                     gap: 2,
                                 }}
                             >
@@ -1321,16 +1354,23 @@ export default function SourceDialog({ open, source, onClose, onSaved }: SourceD
                     )}
 
                     {type === 'sftp' && (
-                        <TextField
-                            label="主机密钥指纹（SHA256，可选）"
-                            value={sftp.host_key_fingerprint}
-                            onChange={e =>
-                                setSftp({ ...sftp, host_key_fingerprint: e.target.value })
+                        <DialogOptions
+                            label="主机密钥校验"
+                            summary={
+                                sftp.host_key_fingerprint ? '已设置指纹' : '未设置，将跳过校验'
                             }
-                            placeholder="SHA256:UC1Dk4I9LLQOV3B8eZ5FlrUUcbbNie4INffe2TDTz3k"
-                            sx={{ '& input': { fontFamily: 'monospace' } }}
-                            helperText="留空将跳过主机密钥校验；填写后会严格校验。"
-                        />
+                        >
+                            <TextField
+                                label="主机密钥指纹（SHA256，可选）"
+                                value={sftp.host_key_fingerprint}
+                                onChange={e =>
+                                    setSftp({ ...sftp, host_key_fingerprint: e.target.value })
+                                }
+                                placeholder="SHA256:UC1Dk4I9LLQOV3B8eZ5FlrUUcbbNie4INffe2TDTz3k"
+                                sx={{ '& input': { fontFamily: 'monospace' } }}
+                                helperText="留空将跳过主机密钥校验；填写后会严格校验。"
+                            />
+                        </DialogOptions>
                     )}
                 </Stack>
             </DialogContent>
@@ -1397,7 +1437,7 @@ export default function SourceDialog({ open, source, onClose, onSaved }: SourceD
                     onSaved(updated)
                 }}
             />
-        </Dialog>
+        </AppDialog>
     )
 }
 
@@ -1419,28 +1459,42 @@ function RootField({
     helperText: string
 }) {
     return (
-        <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-start', minWidth: 0 }}>
-            <TextField
-                label="源端路径"
-                value={value}
-                onChange={event => onChange(event.target.value)}
-                placeholder="/"
-                helperText={helperText}
-                sx={{ flex: 1, minWidth: 0, '& input': { fontFamily: 'monospace' } }}
-            />
-            <Button
-                variant="outlined"
-                size="large"
-                startIcon={
-                    action === 'check' ? <NetworkCheckOutlinedIcon /> : <FolderOpenOutlinedIcon />
-                }
-                disabled={disabled}
-                onClick={onAction}
-                sx={{ mt: 0.5, minWidth: 104, height: 48, flexShrink: 0 }}
-            >
-                {action === 'check' ? (checking ? '检查中…' : '检查') : '浏览'}
-            </Button>
-        </Box>
+        <TextField
+            label="源端路径"
+            value={value}
+            onChange={event => onChange(event.target.value)}
+            placeholder="/"
+            helperText={helperText}
+            sx={{ minWidth: 0, '& input': { fontFamily: 'monospace' } }}
+            fullWidth
+            slotProps={{
+                input: {
+                    endAdornment:
+                        action === 'check' ? (
+                            <Button
+                                startIcon={<NetworkCheckOutlinedIcon />}
+                                size="small"
+                                disabled={disabled}
+                                onClick={onAction}
+                                sx={{ flexShrink: 0 }}
+                            >
+                                {checking ? '检查中…' : '检查'}
+                            </Button>
+                        ) : (
+                            <IconButton
+                                color="primary"
+                                edge="end"
+                                aria-label="浏览"
+                                title="浏览源端路径"
+                                onClick={onAction}
+                                disabled={disabled}
+                            >
+                                <FolderOpenOutlinedIcon fontSize="small" />
+                            </IconButton>
+                        ),
+                },
+            }}
+        />
     )
 }
 

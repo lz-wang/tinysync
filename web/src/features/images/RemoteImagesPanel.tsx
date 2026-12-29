@@ -1,6 +1,8 @@
 import AddTaskIcon from '@mui/icons-material/AddTask'
 import ContentCopyOutlinedIcon from '@mui/icons-material/ContentCopyOutlined'
 import DataObjectIcon from '@mui/icons-material/DataObject'
+import DataObjectSymbol from '@mui/icons-material/DataObjectOutlined'
+import Inventory2Symbol from '@mui/icons-material/Inventory2Outlined'
 import SearchIcon from '@mui/icons-material/Search'
 import {
     Alert,
@@ -12,10 +14,8 @@ import {
     Checkbox,
     Chip,
     CircularProgress,
-    Dialog,
     DialogActions,
     DialogContent,
-    DialogTitle,
     FormControlLabel,
     IconButton,
     ListItemButton,
@@ -45,6 +45,7 @@ import {
     listRemoteTags,
     type OciPlatform,
 } from '../../api'
+import AppDialog from '../../app/AppDialog'
 import { useToast } from '../../app/toast'
 import {
     formatSizeMB,
@@ -756,13 +757,15 @@ export function RemoteImagesPanel({ onAddToTask }: RemoteImagesPanelProps) {
                 </Card>
             </Box>
 
-            <Dialog
+            <AppDialog
+                title="镜像 JSON"
+                icon={DataObjectSymbol}
+                tone="secondary"
                 open={jsonDialogOpen}
                 onClose={() => setJsonDialogOpen(false)}
                 fullWidth
                 maxWidth="lg"
             >
-                <DialogTitle>镜像 JSON</DialogTitle>
                 <DialogContent dividers sx={{ minHeight: 0 }}>
                     {codeTabs.length > 0 ? (
                         <>
@@ -798,15 +801,17 @@ export function RemoteImagesPanel({ onAddToTask }: RemoteImagesPanelProps) {
                 <DialogActions>
                     <Button onClick={() => setJsonDialogOpen(false)}>关闭</Button>
                 </DialogActions>
-            </Dialog>
+            </AppDialog>
 
-            <Dialog
+            <AppDialog
+                title="添加镜像到任务"
+                icon={Inventory2Symbol}
+                tone="secondary"
                 open={addDraft !== null}
                 onClose={() => setAddDraft(null)}
                 fullWidth
                 maxWidth="sm"
             >
-                <DialogTitle>添加镜像到任务</DialogTitle>
                 <DialogContent dividers>
                     {addDraft !== null && (
                         <Stack spacing={2.5} sx={{ pt: 1 }}>
@@ -947,7 +952,7 @@ export function RemoteImagesPanel({ onAddToTask }: RemoteImagesPanelProps) {
                         {addDraft?.targetJobId === 'new' ? '继续新建' : '继续编辑'}
                     </Button>
                 </DialogActions>
-            </Dialog>
+            </AppDialog>
         </Stack>
     )
 }
@@ -995,6 +1000,8 @@ function JsonViewer({ code }: { code: string }) {
                     border: 1,
                     borderColor: 'divider',
                     overflow: 'auto',
+                    whiteSpace: 'pre-wrap',
+                    overflowWrap: 'anywhere',
                     maxHeight: 480,
                     fontSize: 13,
                     fontFamily: 'monospace',

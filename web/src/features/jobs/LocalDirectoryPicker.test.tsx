@@ -64,6 +64,21 @@ describe('LocalDirectoryPicker 原生上级路径', () => {
 // 回归：autoFocus 改为 ref + effect 聚焦后，「新建文件夹」弹出层打开
 // 仍聚焦文件夹名称输入。
 describe('LocalDirectoryPicker 新建文件夹焦点', () => {
+    it('新建失败时在当前弹窗显示错误并保留输入', async () => {
+        listDirectories.mockResolvedValue({ path: '/home', parent: '/', directories: [] })
+        vi.mocked(createLocalDirectory).mockRejectedValueOnce(new Error('目录已存在'))
+        render(
+            <LocalDirectoryPicker open initialPath="/home" onClose={() => {}} onPick={() => {}} />,
+        )
+        fireEvent.click(await screen.findByRole('button', { name: '新建文件夹' }))
+        const field = await screen.findByLabelText('文件夹名称')
+        fireEvent.change(field, { target: { value: '文档' } })
+        fireEvent.click(screen.getByRole('button', { name: '新建' }))
+        expect((await screen.findByRole('alert')).closest('[role="dialog"]')).toBe(
+            field.closest('[role="dialog"]'),
+        )
+        expect(screen.getByDisplayValue('文档')).toBe(field)
+    })
     it('弹出层打开时焦点落在文件夹名称输入', async () => {
         listDirectories.mockResolvedValue({ path: '/home', parent: '/', directories: [] })
         render(

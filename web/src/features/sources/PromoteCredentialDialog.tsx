@@ -1,10 +1,9 @@
+import KeySymbol from '@mui/icons-material/KeyOutlined'
 import {
     Alert,
     Button,
-    Dialog,
     DialogActions,
     DialogContent,
-    DialogTitle,
     Stack,
     TextField,
     Typography,
@@ -12,6 +11,7 @@ import {
 import { useCallback, useState } from 'react'
 
 import { promoteSourceCredential, type SourceResponse } from '../../api'
+import AppDialog from '../../app/AppDialog'
 
 interface PromoteCredentialDialogProps {
     open: boolean
@@ -72,14 +72,15 @@ export default function PromoteCredentialDialog({
     }
 
     return (
-        <Dialog
+        <AppDialog
+            title="提升为凭据？"
+            icon={KeySymbol}
             open={open && source !== null}
             onClose={onClose}
             maxWidth="xs"
             fullWidth
             disableRestoreFocus
         >
-            <DialogTitle>提升为凭据？</DialogTitle>
             <DialogContent>
                 <Stack spacing={2} sx={{ pt: 1 }}>
                     <Typography>
@@ -108,6 +109,6 @@ export default function PromoteCredentialDialog({
                     {saving ? '提升中…' : '提升'}
                 </Button>
             </DialogActions>
-        </Dialog>
+        </AppDialog>
     )
 }

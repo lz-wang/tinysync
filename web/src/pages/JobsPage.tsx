@@ -1,5 +1,6 @@
 import AddOutlinedIcon from '@mui/icons-material/AddOutlined'
 import BoltIcon from '@mui/icons-material/Bolt'
+import DeleteSymbol from '@mui/icons-material/DeleteOutlined'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import MoreHoriz from '@mui/icons-material/MoreHoriz'
@@ -12,17 +13,12 @@ import {
     Button,
     Checkbox,
     CircularProgress,
-    Dialog,
     DialogActions,
     DialogContent,
-    DialogTitle,
-    Drawer,
     IconButton,
     InputAdornment,
     LinearProgress,
-    Menu,
     MenuItem,
-    MenuList,
     Paper,
     Stack,
     Table,
@@ -55,6 +51,8 @@ import {
     runJob,
     type SourceResponse,
 } from '../api'
+import ActionMenu from '../app/ActionMenu'
+import AppDialog from '../app/AppDialog'
 import { useToast } from '../app/toast'
 import { usePageTitle } from '../app/usePageTitle'
 import { Heading, NameCell } from '../app/Workspace'
@@ -274,13 +272,16 @@ export default function JobsPage() {
                     setJobs(prev => prev?.filter(job => job.id !== id) ?? null)
                 }}
             />
-            <Dialog
+            <AppDialog
+                title="删除已选同步任务？"
+                icon={DeleteSymbol}
+                compact
+                tone="error"
                 open={batchDeleting !== null}
                 onClose={() => setBatchDeleting(null)}
                 maxWidth="xs"
                 fullWidth
             >
-                <DialogTitle>删除已选同步任务？</DialogTitle>
                 <DialogContent>
                     <Typography>
                         确认删除 {batchDeleting?.length ?? 0} 个任务？已下载到本地的文件会保留。
@@ -296,7 +297,7 @@ export default function JobsPage() {
                         删除
                     </Button>
                 </DialogActions>
-            </Dialog>
+            </AppDialog>
         </Stack>
     )
 }
@@ -329,31 +330,31 @@ function JobTable({
     const [actions, setActions] = useState<{ anchor: HTMLElement; id: string } | null>(null)
     const active = jobs.find(j => j.id === actions?.id)
     const locked = active && runStates[active.id]?.state === 'running'
-    const options = active && (
-        <>
-            <MenuItem
-                disabled={locked}
-                onClick={() => {
-                    setActions(null)
-                    onEdit(active)
-                }}
-            >
-                <EditOutlinedIcon sx={{ mr: 1 }} />
-                编辑
-            </MenuItem>
-            <MenuItem
-                disabled={locked}
-                sx={{ color: 'error.main' }}
-                onClick={() => {
-                    setActions(null)
-                    onDelete(active)
-                }}
-            >
-                <DeleteOutlineIcon sx={{ mr: 1 }} />
-                删除
-            </MenuItem>
-        </>
-    )
+    const options = active && [
+        <MenuItem
+            key="edit"
+            disabled={locked}
+            onClick={() => {
+                setActions(null)
+                onEdit(active)
+            }}
+        >
+            <EditOutlinedIcon sx={{ mr: 1 }} />
+            编辑
+        </MenuItem>,
+        <MenuItem
+            key="delete"
+            disabled={locked}
+            sx={{ color: 'error.main' }}
+            onClick={() => {
+                setActions(null)
+                onDelete(active)
+            }}
+        >
+            <DeleteOutlineIcon sx={{ mr: 1 }} />
+            删除
+        </MenuItem>,
+    ]
     const [batch, setBatch] = useState(false)
     const [selected, setSelected] = useState<string[]>([])
     const [query, setQuery] = useState('')
@@ -896,19 +897,14 @@ function JobTable({
                 />
             </Paper>
 
-            {compact ? (
-                <Drawer anchor="bottom" open={!!active} onClose={() => setActions(null)}>
-                    <MenuList sx={{ p: 2 }}>{options}</MenuList>
-                </Drawer>
-            ) : (
-                <Menu
-                    anchorEl={actions?.anchor ?? null}
-                    open={!!active}
-                    onClose={() => setActions(null)}
-                >
-                    {active && <Box>{options}</Box>}
-                </Menu>
-            )}
+            <ActionMenu
+                compact={compact}
+                name={active?.name ?? ''}
+                anchor={active ? (actions?.anchor ?? null) : null}
+                onClose={() => setActions(null)}
+            >
+                {options}
+            </ActionMenu>
         </Stack>
     )
 }
