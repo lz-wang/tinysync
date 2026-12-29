@@ -193,17 +193,26 @@ export default function LocalFileBrowser({ onChanged }: { onChanged?: () => void
                 onShowHiddenChange={nextShowHidden => updateLocation(jobId, path, nextShowHidden)}
                 path={path}
                 renderBadge={entry => badges(entry.path)}
-                renderActions={entry =>
+                renderActions={(entry, inMenu) =>
                     entry.kind === 'file' || entry.kind === 'directory' ? (
-                        <Tooltip title="分享">
-                            <IconButton
-                                aria-label={`分享 ${entry.name}`}
+                        inMenu ? (
+                            <Button
+                                startIcon={<ShareOutlinedIcon />}
                                 onClick={() => setShareTargetPath(entry.path)}
-                                size="small"
                             >
-                                <ShareOutlinedIcon fontSize="small" />
-                            </IconButton>
-                        </Tooltip>
+                                {entry.kind === 'directory' ? '共享目录' : '共享文件'}
+                            </Button>
+                        ) : (
+                            <Tooltip title="分享">
+                                <IconButton
+                                    aria-label={`分享 ${entry.name}`}
+                                    onClick={() => setShareTargetPath(entry.path)}
+                                    size="small"
+                                >
+                                    <ShareOutlinedIcon fontSize="small" />
+                                </IconButton>
+                            </Tooltip>
+                        )
                     ) : null
                 }
                 resourceId={jobId}

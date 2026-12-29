@@ -1,6 +1,7 @@
 import ArrowUpwardOutlinedIcon from '@mui/icons-material/ArrowUpwardOutlined'
 import ContentCopyOutlined from '@mui/icons-material/ContentCopyOutlined'
 import DownloadOutlinedIcon from '@mui/icons-material/DownloadOutlined'
+import FolderIcon from '@mui/icons-material/FolderOutlined'
 import FileIcon from '@mui/icons-material/InsertDriveFileOutlined'
 import MoreHoriz from '@mui/icons-material/MoreHoriz'
 import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined'
@@ -75,7 +76,7 @@ export default function ReadOnlyFileManager({
     load: (path: string, cursor?: string) => Promise<{ entries: FileEntry[]; nextCursor: string }>
     downloadURL: (path: string) => string
     renderBadge?: (entry: FileEntry) => React.ReactNode
-    renderActions?: (entry: FileEntry) => React.ReactNode
+    renderActions?: (entry: FileEntry, inMenu: boolean) => React.ReactNode
     toolbarActions?: React.ReactNode
     showHidden?: boolean
     onShowHiddenChange?: (showHidden: boolean) => void
@@ -469,7 +470,7 @@ export default function ReadOnlyFileManager({
                                                         <DownloadOutlinedIcon fontSize="small" />
                                                     </IconButton>
                                                 )}
-                                                {renderActions?.(entry)}
+                                                {renderActions?.(entry, false)}
                                             </Box>
                                         )}
                                     </TableCell>
@@ -503,7 +504,7 @@ export default function ReadOnlyFileManager({
             )}
             <AppDialog
                 title={selectedEntry?.name ?? ''}
-                icon={FileIcon}
+                icon={selectedEntry?.kind === 'directory' ? FolderIcon : FileIcon}
                 maxWidth="xs"
                 open={compact && !!selectedEntry}
                 onClose={() => setMore(null)}
@@ -528,8 +529,19 @@ export default function ReadOnlyFileManager({
                             </Button>
                         )}
                         <Box component="span" onClick={() => setMore(null)}>
-                            {renderActions?.(selectedEntry)}
+                            {renderActions?.(selectedEntry, true)}
                         </Box>
+                        <Button
+                            startIcon={<ContentCopyOutlined />}
+                            onClick={() => {
+                                setMore(null)
+                                void copyText(selectedEntry.path)
+                                    .then(() => toast.success('已复制相对路径'))
+                                    .catch(() => toast.error('复制路径失败'))
+                            }}
+                        >
+                            复制相对路径
+                        </Button>
                     </DialogContent>
                 )}
             </AppDialog>
