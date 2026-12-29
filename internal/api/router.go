@@ -17,6 +17,7 @@ import (
 	"tinysync/internal/job"
 	"tinysync/internal/notification"
 	"tinysync/internal/oci"
+	"tinysync/internal/serversettings"
 	"tinysync/internal/share"
 	"tinysync/internal/source"
 )
@@ -55,6 +56,7 @@ func NewRouter(webFS fs.FS, deps Dependencies) *gin.Engine {
 	protected := router.Group("/api/v1", authMiddleware(deps.Auth))
 	{
 		registerSessionRoutes(protected, deps.Auth)
+		registerServerSettingsRoutes(protected, deps.ServerSettings)
 		registerSourceRoutes(protected, deps.Sources, deps.Jobs, deps.Credentials)
 		registerCredentialRoutes(protected, deps.Credentials, deps.CredentialRefs)
 		registerJobRoutes(protected, deps.Jobs, deps.Runner, deps.OCI)
@@ -76,7 +78,8 @@ func NewRouter(webFS fs.FS, deps Dependencies) *gin.Engine {
 type Dependencies struct {
 	// Auth 是认证应用服务；为 nil 时受保护端点 fail closed（500），
 	// 绝不退化为匿名访问。
-	Auth *auth.Service
+	Auth           *auth.Service
+	ServerSettings *serversettings.Store
 	// Sources 是 Source 应用服务（REST / Web UI 共用）。
 	Sources *source.Service
 	// Credentials 是凭据应用服务；为 nil 时不注册凭据端点。

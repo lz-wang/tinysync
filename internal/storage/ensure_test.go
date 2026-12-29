@@ -24,6 +24,7 @@ var expectedTables = []string{
 	"api_tokens",
 	"shares",
 	"notification_settings",
+	"server_settings",
 }
 
 // openFresh 打开一个全新数据目录的数据库（未初始化）。
@@ -134,4 +135,23 @@ func TestEnsureRejectsForeignDatabase(t *testing.T) {
 // writeEmptyFile 创建一个零字节文件，模拟 Open 前已存在的空数据库文件。
 func writeEmptyFile(path string) error {
 	return os.WriteFile(path, []byte{}, 0o600)
+}
+
+func TestEnsureAddsServerSettingsToExistingV15(t *testing.T) {
+	db := openFresh(t, t.TempDir())
+	schema, err := schemaFS.ReadFile("schema.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec(string(schema) + "\nPRAGMA user_version = 15; UPDATE notification_settings SET updated_at = 123;"); err != nil {
+		t.Fatal(err)
+	}
+	if err = Ensure(t.Context(), db); err != nil {
+		t.Fatal(err)
+	}
+	var stamp int
+	if err = db.QueryRow("SELECT updated_at FROM notification_settings").Scan(&stamp); err != nil || stamp != 123 || !tableExists(t, db, "server_settings") {
+		t.Fatalf("stamp=%d err=%v", stamp, err)
+	}
+	assertVersion(t, db, 15)
 }

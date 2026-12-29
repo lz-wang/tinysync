@@ -10,10 +10,17 @@ import (
 	"fmt"
 )
 
-// schemaFS 内嵌唯一的完整 schema（无迁移序列）。
+// schemaFS 内嵌基础 schema（无迁移序列）。
 //
 //go:embed schema.sql
 var schemaFS embed.FS
+
+// 独立扩展表兼容已有的 v15 数据目录，不改动原有表结构。
+const serverSettingsSchema = `CREATE TABLE IF NOT EXISTS server_settings (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    server_name TEXT NOT NULL,
+    published_url TEXT NOT NULL
+)`
 
 // SchemaVersion 是本二进制创建 / 接受的数据库 schema 版本
 // （PRAGMA user_version）。版本取 15：registries 表新增 mirrors_json 列
@@ -39,7 +46,7 @@ func CurrentVersion(ctx context.Context, db *sql.DB) (int, error) {
 // Ensure 保证数据库完成初始化：
 //   - 全新数据库（version 0 且无业务表）：单事务执行 schema.sql 并写入
 //     user_version，全部业务表与版本号原子生效；
-//   - 已是本版本 schema：幂等返回；
+//   - 已是本版本 schema：幂等补齐服务器配置表；
 //   - 任何其它情形（旧序列版本、未来版本、外来文件）：ErrSchemaIncompatible，
 //     不自动删除数据、不做降级 / 迁移。
 func Ensure(ctx context.Context, db *sql.DB) error {
@@ -48,7 +55,8 @@ func Ensure(ctx context.Context, db *sql.DB) error {
 		return err
 	}
 	if version == SchemaVersion {
-		return nil
+		_, err := db.ExecContext(ctx, serverSettingsSchema)
+		return err
 	}
 	if version != 0 {
 		return fmt.Errorf("%w: schema version %d, want %d; start with a fresh data directory",
@@ -66,7 +74,7 @@ func Ensure(ctx context.Context, db *sql.DB) error {
 		return fmt.Errorf("read embedded schema: %w", err)
 	}
 	return WithTx(ctx, db, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, string(schema)); err != nil {
+		if _, err := tx.ExecContext(ctx, string(schema)+"\n"+serverSettingsSchema); err != nil {
 			return fmt.Errorf("apply schema: %w", err)
 		}
 		// PRAGMA 不支持参数绑定；SchemaVersion 是内部常量，拼接无注入风险。

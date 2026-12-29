@@ -27,6 +27,14 @@ curl -H "Authorization: Bearer $TINYSYNC_TOKEN" \
   http://127.0.0.1:9466/api/v1/sources
 ```
 
+## 服务器信息
+
+在「个性化」的「服务器信息」中点击「编辑」。服务器名称默认为 `TinySync`。对外发布地址可填写 HTTP 或 HTTPS 地址，留空可清除。保存后，同一实例的所有客户端都能读取这两项设置。
+
+信息卡显示并复制当前浏览器的访问地址。对外发布地址不改变监听端口、反向代理或共享链接。
+
+管理员可通过 `GET /api/v1/settings` 读取配置，通过 `PATCH /api/v1/settings` 更新 `server_name` 和 `published_url`。省略的字段保留原值。
+
 ## 创建镜像任务
 
 `POST /api/v1/jobs` 用 `kind` 区分文件任务（`file`）和镜像任务（`oci`）。下面的示例需要 `admin` 权限和名为 `my-registry` 的 [primary 配置](sync.md)。省略 `platforms` 时同步全部平台。

@@ -26,6 +26,7 @@ import (
 	notificationsqlite "tinysync/internal/notification/sqlite"
 	"tinysync/internal/oci"
 	ocisqlite "tinysync/internal/oci/sqlite"
+	"tinysync/internal/serversettings"
 	"tinysync/internal/share"
 	sharesqlite "tinysync/internal/share/sqlite"
 	"tinysync/internal/source"
@@ -186,6 +187,7 @@ func Run(ctx context.Context, cfg *config.Config, webFS fs.FS) error {
 
 	server := api.NewServer(cfg, webFS, api.Dependencies{
 		Auth:                 authService,
+		ServerSettings:       serversettings.New(db),
 		Sources:              sources,
 		Credentials:          credentials,
 		CredentialRefs:       sourceRepo,
