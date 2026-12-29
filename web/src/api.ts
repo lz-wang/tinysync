@@ -327,6 +327,19 @@ export function fetchHealth(): Promise<HealthResponse> {
     return getJSON<HealthResponse>('/api/v1/health')
 }
 
+export interface ServerSettings {
+    server_name: string
+    published_url: string
+}
+
+export function fetchServerSettings(): Promise<ServerSettings> {
+    return getJSON<ServerSettings>('/api/v1/settings')
+}
+
+export function updateServerSettings(patch: Partial<ServerSettings>): Promise<ServerSettings> {
+    return requestJSON<ServerSettings>('PATCH', '/api/v1/settings', patch)
+}
+
 export function fetchVersion(): Promise<VersionResponse> {
     return getJSON<VersionResponse>('/api/v1/version')
 }

@@ -1,3 +1,5 @@
+import AccountCircleRoundedIcon from '@mui/icons-material/AccountCircleRounded'
+import CodeRoundedIcon from '@mui/icons-material/CodeRounded'
 import KeyOutlinedIcon from '@mui/icons-material/KeyOutlined'
 import NotificationsOutlinedIcon from '@mui/icons-material/NotificationsOutlined'
 import ShareOutlinedIcon from '@mui/icons-material/ShareOutlined'
@@ -31,49 +33,64 @@ function pathFromTab(tab: SettingsTab): string {
 }
 
 const TAB_TITLES: Record<SettingsTab, string> = {
-    account: '帐号设置 · 设置',
+    account: '个性化 · 设置',
     notifications: '通知 · 设置',
     credentials: '凭据 · 设置',
     shares: '共享管理 · 设置',
     developer: '开发者 · 设置',
 }
 
-export default function SettingsPage() {
+export function SettingsTabs() {
     const location = useLocation()
     const navigate = useNavigate()
+    const tab = tabFromPath(location.pathname)
+    return (
+        <Tabs
+            value={tab}
+            onChange={(_, value: SettingsTab) => void navigate(pathFromTab(value))}
+            aria-label="设置分类"
+            variant="scrollable"
+            scrollButtons="auto"
+            sx={{
+                minWidth: 0,
+                '& .MuiTab-root': { minHeight: 60, px: 1.5 },
+                '& .MuiTabs-indicator': { height: 3, borderRadius: '3px 3px 0 0' },
+            }}
+        >
+            <Tab
+                icon={<AccountCircleRoundedIcon />}
+                iconPosition="start"
+                value="account"
+                label="个性化"
+            />
+            <Tab
+                value="notifications"
+                icon={<NotificationsOutlinedIcon />}
+                iconPosition="start"
+                label="通知"
+            />
+            <Tab value="credentials" icon={<KeyOutlinedIcon />} iconPosition="start" label="凭据" />
+            <Tab
+                value="shares"
+                icon={<ShareOutlinedIcon />}
+                iconPosition="start"
+                label="共享管理"
+            />
+            <Tab
+                icon={<CodeRoundedIcon />}
+                iconPosition="start"
+                value="developer"
+                label="开发者设置"
+            />
+        </Tabs>
+    )
+}
+export default function SettingsPage() {
+    const location = useLocation()
     const tab = tabFromPath(location.pathname)
     usePageTitle(TAB_TITLES[tab])
     return (
         <Stack spacing={3} sx={{ maxWidth: 1080 }}>
-            <Tabs
-                value={tab}
-                onChange={(_, value: SettingsTab) => void navigate(pathFromTab(value))}
-                aria-label="设置分类"
-                variant="scrollable"
-                scrollButtons="auto"
-                sx={{ borderBottom: 1, borderColor: 'divider' }}
-            >
-                <Tab value="account" label="帐号设置" />
-                <Tab
-                    value="notifications"
-                    icon={<NotificationsOutlinedIcon />}
-                    iconPosition="start"
-                    label="通知"
-                />
-                <Tab
-                    value="credentials"
-                    icon={<KeyOutlinedIcon />}
-                    iconPosition="start"
-                    label="凭据"
-                />
-                <Tab
-                    value="shares"
-                    icon={<ShareOutlinedIcon />}
-                    iconPosition="start"
-                    label="共享管理"
-                />
-                <Tab value="developer" label="开发者设置" />
-            </Tabs>
             {tab === 'notifications' ? (
                 <NotificationSettings />
             ) : tab === 'credentials' ? (
