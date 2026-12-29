@@ -16,7 +16,6 @@ import {
     Typography,
 } from '@mui/material'
 import { type ChangeEvent, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 
 import { updateProfile } from '../../api'
 import { useToast } from '../../app/toast'
@@ -245,7 +244,6 @@ function PasswordDialog({ close }: DialogProps) {
 }
 function Profile() {
     const user = useAuth()
-    const navigate = useNavigate()
     const [editing, setEditing] = useState<'avatar' | 'password' | null>(null)
     const close = () => setEditing(null)
 
@@ -309,13 +307,6 @@ function Profile() {
                     onClick={() => setEditing('password')}
                 >
                     修改密码
-                </Button>
-                <Button
-                    variant="outlined"
-                    color="inherit"
-                    onClick={() => void navigate('/settings/tokens')}
-                >
-                    API 令牌
                 </Button>
             </Stack>
             {editing === 'avatar' && <AvatarDialog close={close} />}
