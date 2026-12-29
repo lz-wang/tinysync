@@ -113,6 +113,26 @@ describe('JobDialog OCI 表单校验（R34）', () => {
         expect(mocked.createJob).not.toHaveBeenCalled()
     })
 
+    it('未指定平台的镜像任务可编辑，改名不重写配置', async () => {
+        const job = {
+            id: 'job-null',
+            name: '镜像任务',
+            kind: 'oci' as const,
+            enabled: true,
+            config: { src_images: ['nginx:1.27'], dst_servers: ['hub'], platforms: null },
+            schedule: { type: 'manual' as const },
+            created_at: '2026-11-02T00:00:00Z',
+            updated_at: '2026-11-02T00:00:00Z',
+        }
+        mocked.updateJob.mockResolvedValueOnce(job)
+        renderDialog({ job })
+        fireEvent.change(screen.getByLabelText(/^名称/), { target: { value: '基础镜像' } })
+        fireEvent.click(screen.getByRole('button', { name: '保存' }))
+        await waitFor(() =>
+            expect(mocked.updateJob).toHaveBeenCalledWith(job.id, { name: '基础镜像' }),
+        )
+    })
+
     it('合法表单按 oci 契约提交：src_images / dst_servers / platforms', async () => {
         renderDialog({ initialOciImages: ['nginx:1.27'] })
         fireEvent.change(screen.getByLabelText(/^名称/), { target: { value: '镜像任务' } })

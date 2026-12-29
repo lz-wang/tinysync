@@ -552,7 +552,7 @@ export interface OciPlatform {
 export interface OciJobConfig {
     src_images: string[]
     dst_servers: string[]
-    platforms: OciPlatform[]
+    platforms: OciPlatform[] | null
 }
 
 // JobConfig 是按 kind 判别的领域配置；git 为占位（创建被拒）。

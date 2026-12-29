@@ -112,7 +112,7 @@ function scheduleEquals(a: ScheduleSpec, b: ScheduleSpec): boolean {
 // ociConfigKey 把 oci 配置压缩为可比较的键（数组顺序即语义顺序，
 // 平台按行序比较；后端 Validate 落库前会做同样的归一化展开）。
 function ociConfigKey(config: OciJobConfig): string {
-    const platforms = config.platforms
+    const platforms = (config.platforms ?? [])
         .map(p => [p.os ?? '', p.architecture ?? '', p.variant ?? ''].join('|'))
         .join(';')
     return `${config.src_images.join('\n')}#${config.dst_servers.join('\n')}#${platforms}`
@@ -214,7 +214,7 @@ export default function JobDialog({
             setDstServers(config !== undefined && 'dst_servers' in config ? config.dst_servers : [])
             const platformRows =
                 config !== undefined && 'platforms' in config
-                    ? (initialOciPlatforms ?? config.platforms)
+                    ? (initialOciPlatforms ?? config.platforms ?? [])
                     : (initialOciPlatforms ?? [])
             setPlatformSession(session => session + 1)
             setPlatforms(platformRows)
