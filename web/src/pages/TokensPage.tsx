@@ -1,4 +1,6 @@
-import { Button, Card, CardContent, Chip, Stack, Typography } from '@mui/material'
+import AddOutlinedIcon from '@mui/icons-material/AddOutlined'
+import TerminalRoundedIcon from '@mui/icons-material/TerminalRounded'
+import { Alert, Box, Button, CircularProgress, MenuItem, Stack, TextField } from '@mui/material'
 import { useCallback, useEffect, useState } from 'react'
 
 import {
@@ -10,6 +12,16 @@ import {
 } from '../api'
 import { formatTime } from '../app/formatTime'
 import { useToast } from '../app/toast'
+import {
+    EmptySettings,
+    ListTools,
+    RowMenu,
+    SettingIcon,
+    SettingsList,
+    SettingsRow,
+    SettingsTitle,
+    SettingStatus,
+} from '../features/settings/SettingsList'
 import CreateTokenDialog from '../features/tokens/CreateTokenDialog'
 import RawTokenDialog from '../features/tokens/RawTokenDialog'
 import RevokeTokenDialog from '../features/tokens/RevokeTokenDialog'
@@ -69,97 +81,160 @@ export default function TokensPage() {
         await refresh()
     }
 
+    const [query, setQuery] = useState('')
+    const [filter, setFilter] = useState('全部状态')
+    const visible = (tokens ?? []).filter(
+        item =>
+            [item.name, item.prefix].some(value =>
+                value.toLowerCase().includes(query.trim().toLowerCase()),
+            ) &&
+            (filter === '全部状态' || tokenStatus(item).label === filter),
+    )
+    const create = (
+        <Button
+            variant="contained"
+            startIcon={<AddOutlinedIcon />}
+            onClick={() => setCreateOpen(true)}
+        >
+            创建令牌
+        </Button>
+    )
     return (
-        <Card variant="outlined">
-            <CardContent>
-                <Stack spacing={2}>
-                    <Stack
-                        direction="row"
-                        sx={{ alignItems: 'center', justifyContent: 'space-between' }}
+        <>
+            <SettingsTitle
+                title="API 令牌"
+                description="为自动化脚本分配访问权限，查看使用情况并撤销不再需要的令牌。"
+                actions={tokens?.length ? create : null}
+            />
+            {loadError && <Alert severity="error">{loadError}</Alert>}
+            {tokens === null ? (
+                !loadError && <CircularProgress size={24} />
+            ) : tokens.length === 0 ? (
+                <EmptySettings
+                    icon={<TerminalRoundedIcon />}
+                    title="暂无 API 令牌"
+                    description="为脚本创建令牌，只授予所需的权限。"
+                    action={create}
+                />
+            ) : (
+                <>
+                    <ListTools
+                        query={query}
+                        onQuery={setQuery}
+                        placeholder="搜索名称或令牌前缀"
+                        count={visible.length}
                     >
-                        <Button variant="contained" onClick={() => setCreateOpen(true)}>
-                            创建 API Token
-                        </Button>
-                    </Stack>
-                    {loadError !== null && (
-                        // 初始加载失败：详情已在 toast 中展示，区域保留简短失败文案。
-                        <Typography variant="body2" color="text.secondary">
-                            API Token 加载失败。
-                        </Typography>
-                    )}
-                    {tokens !== null && tokens.length === 0 && (
-                        <Typography variant="body2" color="text.secondary">
-                            尚无 API Token，点击“创建 API Token”为自动化脚本创建一个。
-                        </Typography>
-                    )}
-                    {tokens?.map(token => (
-                        <Stack
-                            key={token.id}
-                            direction="row"
-                            spacing={2}
-                            sx={{
-                                p: 1.5,
-                                border: 1,
-                                borderColor: 'divider',
-                                borderRadius: 1,
-                                flexWrap: 'wrap',
-                                alignItems: 'center',
-                            }}
+                        <TextField
+                            select
+                            size="small"
+                            value={filter}
+                            onChange={e => setFilter(e.target.value)}
+                            slotProps={{ select: { inputProps: { 'aria-label': '令牌状态' } } }}
                         >
-                            <Stack sx={{ minWidth: 160 }}>
-                                <Typography variant="body1" sx={{ fontWeight: 600 }}>
-                                    {token.name}
-                                </Typography>
-                                <Typography
-                                    variant="caption"
-                                    sx={{ fontFamily: 'monospace' }}
-                                    color="text.secondary"
+                            {['全部状态', '有效', '已过期', '已撤销'].map(value => (
+                                <MenuItem key={value} value={value}>
+                                    {value}
+                                </MenuItem>
+                            ))}
+                        </TextField>
+                    </ListTools>
+                    <SettingsList
+                        columns="minmax(0,1.65fr) 1fr .75fr 1.2fr 1.2fr 40px"
+                        labels={['名称 / 前缀', '权限', '状态', '最近使用', '过期时间', '操作']}
+                        note="完整令牌仅在创建时显示一次，请在关闭弹窗前妥善保存。"
+                    >
+                        {visible.map(token => {
+                            const status = tokenStatus(token)
+                            const last = token.last_used_at
+                                ? formatTime(token.last_used_at)
+                                : '从未使用'
+                            const expires = token.expires_at
+                                ? formatTime(token.expires_at)
+                                : '永久有效'
+                            return (
+                                <SettingsRow
+                                    key={token.id}
+                                    icon={
+                                        <SettingIcon>
+                                            <TerminalRoundedIcon />
+                                        </SettingIcon>
+                                    }
+                                    title={token.name}
+                                    detail={token.prefix + '…'}
+                                    actions={
+                                        <RowMenu
+                                            name={token.name}
+                                            items={
+                                                token.revoked_at
+                                                    ? []
+                                                    : [
+                                                          {
+                                                              label: '撤销令牌',
+                                                              danger: true,
+                                                              action: () => setRevokeTarget(token),
+                                                          },
+                                                      ]
+                                            }
+                                            details={
+                                                <>
+                                                    <div>
+                                                        创建时间　{formatTime(token.created_at)}
+                                                    </div>
+                                                    <div>最近使用　{last}</div>
+                                                    <div>过期时间　{expires}</div>
+                                                    {token.revoked_at && (
+                                                        <div>
+                                                            撤销时间　{formatTime(token.revoked_at)}
+                                                        </div>
+                                                    )}
+                                                </>
+                                            }
+                                        />
+                                    }
                                 >
-                                    {token.prefix}…
-                                </Typography>
-                            </Stack>
-                            <Stack direction="row" spacing={0.5}>
-                                {token.scopes.map(scope => (
-                                    <Chip
-                                        key={scope}
-                                        label={scope}
-                                        size="small"
-                                        variant="outlined"
+                                    <Stack direction="row" sx={{ gap: 0.5, flexWrap: 'wrap' }}>
+                                        {token.scopes.map(scope => (
+                                            <Box
+                                                key={scope}
+                                                sx={{
+                                                    border: 1,
+                                                    borderColor: 'divider',
+                                                    borderRadius: 0.75,
+                                                    px: 0.75,
+                                                    fontSize: 12,
+                                                    fontFamily: 'monospace',
+                                                }}
+                                            >
+                                                {scope}
+                                            </Box>
+                                        ))}
+                                    </Stack>
+                                    <SettingStatus
+                                        label={status.label}
+                                        color={
+                                            token.revoked_at
+                                                ? 'text.secondary'
+                                                : status.color + '.main'
+                                        }
                                     />
-                                ))}
-                            </Stack>
-                            <Chip
-                                label={tokenStatus(token).label}
-                                color={tokenStatus(token).color}
-                                size="small"
-                            />
-                            <Stack sx={{ minWidth: 220 }}>
-                                <Typography variant="caption" color="text.secondary">
-                                    过期：{formatTime(token.expires_at)} · 最近使用：
-                                    {formatTime(token.last_used_at)}
-                                </Typography>
-                                <Typography variant="caption" color="text.secondary">
-                                    创建：{formatTime(token.created_at)}
-                                    {token.revoked_at !== '' &&
-                                        ` · 撤销：${formatTime(token.revoked_at)}`}
-                                </Typography>
-                            </Stack>
-                            <Stack direction="row" spacing={1} sx={{ ml: 'auto' }}>
-                                {token.revoked_at === '' && (
-                                    <Button
-                                        size="small"
-                                        color="error"
-                                        onClick={() => setRevokeTarget(token)}
-                                    >
-                                        撤销
-                                    </Button>
-                                )}
-                            </Stack>
-                        </Stack>
-                    ))}
-                </Stack>
-            </CardContent>
-
+                                    <span>
+                                        <Box
+                                            component="span"
+                                            sx={{ display: { xs: 'inline', sm: 'none' } }}
+                                        >
+                                            {token.last_used_at ? '最近使用 ' : ''}
+                                        </Box>
+                                        {last}
+                                    </span>
+                                    <Box sx={{ display: { xs: 'none', sm: 'block' } }}>
+                                        {expires}
+                                    </Box>
+                                </SettingsRow>
+                            )
+                        })}
+                    </SettingsList>
+                </>
+            )}
             <CreateTokenDialog
                 open={createOpen}
                 onClose={() => setCreateOpen(false)}
@@ -171,6 +246,6 @@ export default function TokensPage() {
                 onClose={() => setRevokeTarget(null)}
                 onRevoked={handleRevoke}
             />
-        </Card>
+        </>
     )
 }

@@ -14,7 +14,7 @@
 
 ## API 接入
 
-在 Web 界面的「API Tokens」中创建令牌，完整令牌只显示一次，可设置有效期并随时撤销。脚本通过 `Authorization: Bearer <令牌>` 访问 REST API。
+点击侧栏底部的头像，在「API 令牌」中创建令牌，完整令牌只显示一次，可设置有效期并随时撤销。脚本通过 `Authorization: Bearer <令牌>` 访问 REST API。
 
 | 权限 | 能力 |
 | --- | --- |

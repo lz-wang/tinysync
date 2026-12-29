@@ -1,49 +1,55 @@
 import ContentCopyIcon from '@mui/icons-material/ContentCopy'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined'
-import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined'
+import FolderOpenOutlinedIcon from '@mui/icons-material/FolderOpenOutlined'
+import FolderRoundedIcon from '@mui/icons-material/FolderRounded'
+import InsertDriveFileOutlinedIcon from '@mui/icons-material/InsertDriveFileOutlined'
+import SortRoundedIcon from '@mui/icons-material/SortRounded'
 import {
     Box,
     Button,
     Checkbox,
-    Chip,
     CircularProgress,
-    Dialog,
     DialogActions,
     DialogContent,
     DialogTitle,
     IconButton,
-    InputAdornment,
     MenuItem,
-    Paper,
     Stack,
-    Switch,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
     TablePagination,
-    TableRow,
     TableSortLabel,
     TextField,
     Tooltip,
     Typography,
 } from '@mui/material'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import { deleteShare, listShares, type ShareResponse, shareEntryURL, updateShare } from '../../api'
 import { copyText } from '../../app/clipboard'
 import { useToast } from '../../app/toast'
 import { formatDateTime } from '../history/shared'
+import Dialog from '../settings/SettingsDialog'
+import {
+    EmptySettings,
+    ListTools,
+    narrow,
+    RowMenu,
+    SettingIcon,
+    SettingStatus,
+    SettingsList,
+    SettingsRow,
+    SettingsTitle,
+} from '../settings/SettingsList'
 
 type SortField = 'name' | 'target' | 'type' | 'enabled' | 'expiresAt'
 const nameOf = (s: ShareResponse) => s.name ?? s.local_path.split(/[\\/]/).pop() ?? s.local_path
-// SharePanel 复用同步任务页的工具栏、选择、筛选、排序、分页与固定表格容器。
+
 export default function SharePanel() {
     const toast = useToast()
     const [shares, setShares] = useState<ShareResponse[] | null>(null)
     const [loadError, setLoadError] = useState<string | null>(null)
     const [deleting, setDeleting] = useState<ShareResponse[] | null>(null)
+    const [removing, setRemoving] = useState(false)
     const [copied, setCopied] = useState<string | null>(null)
     const reload = useCallback(async () => setShares(await listShares()), [])
     useEffect(() => {
@@ -64,34 +70,34 @@ export default function SharePanel() {
         }
     }
     const remove = async () => {
-        if (!deleting) return
+        if (!deleting || removing) return
+        setRemoving(true)
         try {
             const results = await Promise.allSettled(deleting.map(s => deleteShare(s.id)))
-            const failed = results.filter(r => r.status === 'rejected').length
-            if (failed) throw new Error(`${failed} 个共享删除失败`)
-            setShares(old => old?.filter(s => !deleting.some(x => x.id === s.id)) ?? null)
-            setDeleting(null)
-        } catch (e) {
-            toast.error(e instanceof Error ? e.message : String(e))
+            const removed = new Set(
+                deleting.filter((_, i) => results[i].status === 'fulfilled').map(s => s.id),
+            )
+            const failed = deleting.filter(s => !removed.has(s.id))
+            setShares(old => old?.filter(s => !removed.has(s.id)) ?? null)
+            setDeleting(failed.length ? failed : null)
+            if (failed.length) toast.error(`${failed.length} 个共享删除失败，可重试。`)
+            else toast.success(`已删除 ${removed.size} 个共享`)
+        } finally {
+            setRemoving(false)
         }
     }
     const copy = async (s: ShareResponse) => {
         try {
             await copyText(shareEntryURL(s))
             setCopied(s.id)
+            toast.success('共享链接已复制')
             window.setTimeout(() => setCopied(null), 1500)
         } catch (e) {
             toast.error(e instanceof Error ? e.message : String(e))
         }
     }
     return (
-        <Stack
-            spacing={2}
-            sx={{
-                height: { xs: 'calc(100dvh - 96px)', md: 'calc(100dvh - 112px)' },
-                minHeight: 420,
-            }}
-        >
+        <Stack spacing={2}>
             {shares === null && loadError === null ? (
                 <CircularProgress size={24} />
             ) : shares !== null ? (
@@ -110,7 +116,7 @@ export default function SharePanel() {
             )}
             <Dialog
                 open={deleting !== null}
-                onClose={() => setDeleting(null)}
+                onClose={removing ? undefined : () => setDeleting(null)}
                 maxWidth="xs"
                 fullWidth
             >
@@ -122,8 +128,15 @@ export default function SharePanel() {
                     </Typography>
                 </DialogContent>
                 <DialogActions>
-                    <Button onClick={() => setDeleting(null)}>取消</Button>
-                    <Button color="error" variant="contained" onClick={() => void remove()}>
+                    <Button disabled={removing} onClick={() => setDeleting(null)}>
+                        取消
+                    </Button>
+                    <Button
+                        disabled={removing}
+                        color="error"
+                        variant="contained"
+                        onClick={() => void remove()}
+                    >
                         删除
                     </Button>
                 </DialogActions>
@@ -145,6 +158,7 @@ function ShareTable({
     onCopy: (s: ShareResponse) => Promise<void>
     onDelete: (s: ShareResponse[]) => void
 }) {
+    const [batch, setBatch] = useState(false)
     const [selected, setSelected] = useState<string[]>([]),
         [query, setQuery] = useState(''),
         [type, setType] = useState('all'),
@@ -162,7 +176,9 @@ function ShareTable({
                     const q = query.trim().toLowerCase()
                     return (
                         (!q ||
-                            `${nameOf(s)} ${s.slug} ${s.local_path}`.toLowerCase().includes(q)) &&
+                            `${nameOf(s)} ${shareEntryURL(s)} ${s.local_path}`
+                                .toLowerCase()
+                                .includes(q)) &&
                         (type === 'all' || (type === 'directory' ? s.is_dir : !s.is_dir)) &&
                         (status === 'all' || (status === 'enabled' ? s.enabled : !s.enabled))
                     )
@@ -216,257 +232,310 @@ function ShareTable({
             {label}
         </TableSortLabel>
     )
+
+    const browse = (
+        <Button
+            component={Link}
+            to="/files"
+            startIcon={<FolderOpenOutlinedIcon />}
+            variant="outlined"
+            color="inherit"
+            sx={{ borderColor: 'divider' }}
+        >
+            前往文件管理
+        </Button>
+    )
+    const togglePage = (checked: boolean) =>
+        setSelected(old =>
+            checked
+                ? [...new Set([...old, ...pageRows.map(s => s.id)])]
+                : old.filter(id => !pageRows.some(s => s.id === id)),
+        )
+    const [pending, setPending] = useState(false)
     return (
-        <Stack spacing={2} sx={{ flex: 1, minHeight: 0 }}>
-            <Stack
-                direction={{ xs: 'column', md: 'row' }}
-                spacing={1}
-                sx={{ alignItems: { md: 'center' } }}
-            >
-                {chosen.length > 0 && (
-                    <>
-                        <Typography variant="body2">已选 {chosen.length} 项</Typography>
-                        <Button
-                            size="small"
-                            color="error"
-                            variant="outlined"
-                            startIcon={<DeleteOutlineIcon />}
-                            onClick={() => onDelete(chosen)}
-                        >
-                            批量删除
-                        </Button>
-                    </>
-                )}
-                <Box sx={{ flexGrow: 1 }} />
-                <TextField
-                    size="small"
-                    placeholder="搜索名称、链接或本地目标"
-                    value={query}
-                    onChange={e => {
-                        setQuery(e.target.value)
-                        setPage(0)
-                    }}
-                    slotProps={{
-                        input: {
-                            startAdornment: (
-                                <InputAdornment position="start">
-                                    <SearchOutlinedIcon fontSize="small" />
-                                </InputAdornment>
-                            ),
-                        },
-                    }}
+        <Box>
+            <SettingsTitle
+                title="共享管理"
+                description="管理已发布的文件和目录。新共享从文件管理中创建。"
+                actions={
+                    shares.length > 0 && (
+                        <>
+                            <Button
+                                onClick={() => {
+                                    setBatch(!batch)
+                                    setSelected([])
+                                }}
+                            >
+                                {batch ? '取消' : '批量选择'}
+                            </Button>
+                            {browse}
+                        </>
+                    )
+                }
+            />
+            {shares.length === 0 ? (
+                <EmptySettings
+                    title="暂无共享"
+                    description="在文件管理中选择文件或目录，然后点击共享。"
+                    icon={<FolderOpenOutlinedIcon />}
+                    action={browse}
                 />
-                <TextField
-                    select
-                    size="small"
-                    label="类型"
-                    value={type}
-                    onChange={e => {
-                        setType(e.target.value)
-                        setPage(0)
-                    }}
-                    sx={{ minWidth: 110 }}
-                >
-                    <MenuItem value="all">全部类型</MenuItem>
-                    <MenuItem value="file">文件</MenuItem>
-                    <MenuItem value="directory">目录</MenuItem>
-                </TextField>
-                <TextField
-                    select
-                    size="small"
-                    label="状态"
-                    value={status}
-                    onChange={e => {
-                        setStatus(e.target.value)
-                        setPage(0)
-                    }}
-                    sx={{ minWidth: 110 }}
-                >
-                    <MenuItem value="all">全部状态</MenuItem>
-                    <MenuItem value="enabled">已启用</MenuItem>
-                    <MenuItem value="disabled">已停用</MenuItem>
-                </TextField>
-            </Stack>
-            <Paper
-                variant="outlined"
-                sx={{
-                    flex: 1,
-                    minWidth: 0,
-                    minHeight: 0,
-                    display: 'flex',
-                    flexDirection: 'column',
-                }}
-            >
-                <TableContainer sx={{ flexGrow: 1, minHeight: 0, overflow: 'auto' }}>
-                    <Table size="small" sx={{ minWidth: 860 }}>
-                        <TableHead>
-                            <TableRow>
-                                <TableCell padding="checkbox">
-                                    <Checkbox
-                                        size="small"
-                                        checked={all}
-                                        indeterminate={some && !all}
-                                        onChange={e =>
-                                            setSelected(
-                                                e.target.checked
-                                                    ? [
-                                                          ...new Set([
-                                                              ...selected,
-                                                              ...pageRows.map(s => s.id),
-                                                          ]),
-                                                      ]
-                                                    : selected.filter(
-                                                          id => !pageRows.some(s => s.id === id),
-                                                      ),
-                                            )
-                                        }
-                                    />
-                                </TableCell>
-                                <TableCell>{head('名称', 'name')}</TableCell>
-                                <TableCell>{head('本地目标', 'target')}</TableCell>
-                                <TableCell>{head('类型', 'type')}</TableCell>
-                                <TableCell>{head('状态', 'enabled')}</TableCell>
-                                <TableCell>{head('过期时间', 'expiresAt')}</TableCell>
-                                <TableCell align="center">操作</TableCell>
-                            </TableRow>
-                        </TableHead>
-                        <TableBody>
-                            {pageRows.map(s => (
-                                <TableRow key={s.id} hover selected={selected.includes(s.id)}>
-                                    <TableCell padding="checkbox">
-                                        <Checkbox
-                                            size="small"
-                                            checked={selected.includes(s.id)}
-                                            onChange={e =>
-                                                setSelected(p =>
-                                                    e.target.checked
-                                                        ? [...p, s.id]
-                                                        : p.filter(id => id !== s.id),
-                                                )
-                                            }
-                                        />
-                                    </TableCell>
-                                    <TableCell>
-                                        <Typography
+            ) : (
+                <>
+                    <ListTools
+                        query={query}
+                        onQuery={value => {
+                            setQuery(value)
+                            setPage(0)
+                        }}
+                        placeholder="搜索名称、链接或本地目标"
+                        count={visible.length}
+                    >
+                        <TextField
+                            select
+                            size="small"
+                            value={type}
+                            slotProps={{ select: { inputProps: { 'aria-label': '共享类型' } } }}
+                            onChange={e => {
+                                setType(e.target.value)
+                                setPage(0)
+                            }}
+                        >
+                            <MenuItem value="all">全部类型</MenuItem>
+                            <MenuItem value="file">文件</MenuItem>
+                            <MenuItem value="directory">目录</MenuItem>
+                        </TextField>
+                        <TextField
+                            select
+                            size="small"
+                            value={status}
+                            slotProps={{ select: { inputProps: { 'aria-label': '共享状态' } } }}
+                            onChange={e => {
+                                setStatus(e.target.value)
+                                setPage(0)
+                            }}
+                        >
+                            <MenuItem value="all">全部状态</MenuItem>
+                            <MenuItem value="enabled">已启用</MenuItem>
+                            <MenuItem value="disabled">已停用</MenuItem>
+                        </TextField>
+                        <TextField
+                            select
+                            size="small"
+                            value={sort.field + '-' + sort.direction}
+                            sx={{
+                                display: 'none',
+                                [narrow]: { '&&': { display: 'flex', flex: '0 0 40px' } },
+                                '& .MuiSelect-select': {
+                                    '&&': {
+                                        p: 0,
+                                        display: 'grid',
+                                        placeItems: 'center',
+                                        height: 38,
+                                    },
+                                },
+                            }}
+                            slotProps={{
+                                select: {
+                                    IconComponent: () => null,
+                                    renderValue: () => <SortRoundedIcon fontSize="small" />,
+                                    inputProps: { 'aria-label': '共享排序' },
+                                },
+                            }}
+                            onChange={event => {
+                                const [field, direction] = event.target.value.split('-')
+                                setSort({
+                                    field: field as SortField,
+                                    direction: direction === 'asc' ? 'asc' : 'desc',
+                                })
+                                setPage(0)
+                            }}
+                        >
+                            {Object.entries({
+                                name: '名称',
+                                target: '本地目标',
+                                type: '类型',
+                                enabled: '状态',
+                                expiresAt: '过期时间',
+                            }).flatMap(([field, label]) =>
+                                ['asc', 'desc'].map(direction => (
+                                    <MenuItem
+                                        key={field + direction}
+                                        value={field + '-' + direction}
+                                    >
+                                        {label} · {direction === 'asc' ? '升序' : '降序'}
+                                    </MenuItem>
+                                )),
+                            )}
+                        </TextField>
+                    </ListTools>
+                    {batch && (
+                        <Stack
+                            direction="row"
+                            sx={{ mb: 1.5, alignItems: 'center', gap: 1, flexWrap: 'wrap' }}
+                        >
+                            <Checkbox
+                                checked={all}
+                                disabled={!pageRows.length}
+                                indeterminate={some && !all}
+                                onChange={e => togglePage(e.target.checked)}
+                                slotProps={{ input: { 'aria-label': '选择本页' } }}
+                            />
+                            <Typography variant="body2">已选 {chosen.length} 项</Typography>
+                            <Button
+                                size="small"
+                                disabled={!chosen.length}
+                                color="error"
+                                variant="outlined"
+                                startIcon={<DeleteOutlineIcon />}
+                                onClick={() => onDelete(chosen)}
+                            >
+                                批量删除
+                            </Button>
+                        </Stack>
+                    )}
+                    <SettingsList
+                        columns="minmax(0,2.4fr) .65fr .85fr 1.2fr 80px"
+                        labels={[
+                            <Stack key="name" direction="row" sx={{ gap: 0.5 }}>
+                                {head('名称', 'name')} / {head('本地目标', 'target')}
+                            </Stack>,
+                            head('类型', 'type'),
+                            head('状态', 'enabled'),
+                            head('过期时间', 'expiresAt'),
+                            '操作',
+                        ]}
+                        note="停用共享会暂停公开访问，本地文件会保留。"
+                        footer={
+                            visible.length > 15 && (
+                                <TablePagination
+                                    component="div"
+                                    count={visible.length}
+                                    page={page}
+                                    onPageChange={(_, p) => setPage(p)}
+                                    rowsPerPage={rows}
+                                    onRowsPerPageChange={e => {
+                                        setRows(Number(e.target.value))
+                                        setPage(0)
+                                    }}
+                                    rowsPerPageOptions={[15, 30, 50]}
+                                    sx={{
+                                        '& .MuiTablePagination-toolbar': {
+                                            pl: 1,
+                                            flexWrap: 'wrap',
+                                        },
+                                        '& .MuiTablePagination-actions': { ml: 0 },
+                                    }}
+                                />
+                            )
+                        }
+                    >
+                        {pageRows.map(s => {
+                            const name = nameOf(s)
+                            const expiry = s.expires_at ? formatDateTime(s.expires_at) : '永久有效'
+                            return (
+                                <SettingsRow
+                                    key={s.id}
+                                    mono={false}
+                                    title={
+                                        <Box
                                             component="a"
                                             href={shareEntryURL(s)}
                                             target="_blank"
                                             rel="noreferrer"
-                                            variant="body2"
                                             sx={{
-                                                fontWeight: 500,
-                                                color: 'primary.main',
+                                                color: 'inherit',
                                                 textDecoration: 'none',
+                                                '&:hover': { textDecoration: 'underline' },
                                             }}
                                         >
-                                            {nameOf(s)}
-                                        </Typography>
-                                    </TableCell>
-                                    <TableCell>
-                                        <Typography
-                                            variant="body2"
-                                            noWrap
-                                            title={s.local_path}
-                                            sx={{ fontFamily: 'monospace', maxWidth: 320 }}
-                                        >
-                                            {s.local_path}
-                                        </Typography>
-                                    </TableCell>
-                                    <TableCell>
-                                        <Chip
-                                            size="small"
-                                            variant="outlined"
-                                            label={s.is_dir ? '目录' : '文件'}
-                                        />
-                                    </TableCell>
-                                    <TableCell>
-                                        <Stack
-                                            direction="row"
-                                            spacing={0.75}
-                                            sx={{ alignItems: 'center' }}
-                                        >
-                                            <Switch
+                                            {name}
+                                        </Box>
+                                    }
+                                    detail={s.local_path}
+                                    icon={
+                                        batch ? (
+                                            <Checkbox
                                                 size="small"
-                                                checked={s.enabled}
-                                                onChange={event =>
-                                                    void onEnabledChanged(s, event.target.checked)
+                                                checked={selected.includes(s.id)}
+                                                slotProps={{
+                                                    input: { 'aria-label': '选择 ' + name },
+                                                }}
+                                                onChange={e =>
+                                                    setSelected(
+                                                        e.target.checked
+                                                            ? [...selected, s.id]
+                                                            : selected.filter(id => id !== s.id),
+                                                    )
                                                 }
                                             />
-                                            <Chip
-                                                size="small"
-                                                color={s.enabled ? 'success' : 'default'}
-                                                label={s.enabled ? '已启用' : '已停用'}
-                                            />
-                                        </Stack>
-                                    </TableCell>
-                                    <TableCell>
-                                        <Typography variant="body2" color="text.secondary">
-                                            {s.expires_at === ''
-                                                ? '永不'
-                                                : formatDateTime(s.expires_at)}
-                                        </Typography>
-                                    </TableCell>
-                                    <TableCell align="center">
-                                        <Stack
-                                            direction="row"
-                                            spacing={0.25}
-                                            sx={{ justifyContent: 'center' }}
-                                        >
+                                        ) : (
+                                            <SettingIcon tone={s.is_dir ? 'primary' : 'success'}>
+                                                {s.is_dir ? (
+                                                    <FolderRoundedIcon />
+                                                ) : (
+                                                    <InsertDriveFileOutlinedIcon />
+                                                )}
+                                            </SettingIcon>
+                                        )
+                                    }
+                                    actions={
+                                        <>
                                             <Tooltip
                                                 title={copied === s.id ? '已复制' : '复制链接'}
                                             >
                                                 <IconButton
-                                                    size="small"
-                                                    aria-label={`复制 ${nameOf(s)} 的链接`}
+                                                    aria-label={`复制 ${name} 的链接`}
                                                     onClick={() => void onCopy(s)}
                                                 >
-                                                    <ContentCopyIcon fontSize="small" />
+                                                    <ContentCopyIcon />
                                                 </IconButton>
                                             </Tooltip>
-                                            <Tooltip title="删除">
-                                                <IconButton
-                                                    size="small"
-                                                    color="error"
-                                                    aria-label={`删除 ${nameOf(s)}`}
-                                                    onClick={() => onDelete([s])}
-                                                >
-                                                    <DeleteOutlineIcon fontSize="small" />
-                                                </IconButton>
-                                            </Tooltip>
-                                        </Stack>
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                            {pageRows.length === 0 && (
-                                <TableRow>
-                                    <TableCell colSpan={7}>
-                                        <Box sx={{ py: 6, textAlign: 'center' }}>
-                                            <Typography color="text.secondary">
-                                                {shares.length === 0
-                                                    ? '尚未创建任何共享'
-                                                    : '暂无匹配的共享'}
-                                            </Typography>
-                                        </Box>
-                                    </TableCell>
-                                </TableRow>
-                            )}
-                        </TableBody>
-                    </Table>
-                </TableContainer>
-                <TablePagination
-                    component="div"
-                    count={visible.length}
-                    page={page}
-                    onPageChange={(_, p) => setPage(p)}
-                    rowsPerPage={rows}
-                    onRowsPerPageChange={e => {
-                        setRows(Number(e.target.value))
-                        setPage(0)
-                    }}
-                    rowsPerPageOptions={[15, 30, 50]}
-                    labelRowsPerPage="每页"
-                />
-            </Paper>
-        </Stack>
+                                            <RowMenu
+                                                name={name}
+                                                details={
+                                                    <>
+                                                        <div>本地目标　{s.local_path}</div>
+                                                        <div>共享链接　{shareEntryURL(s)}</div>
+                                                        <div>过期时间　{expiry}</div>
+                                                    </>
+                                                }
+                                                items={[
+                                                    {
+                                                        label: s.enabled ? '停用共享' : '启用共享',
+                                                        disabled: pending,
+                                                        action: () => {
+                                                            setPending(true)
+                                                            void onEnabledChanged(
+                                                                s,
+                                                                !s.enabled,
+                                                            ).finally(() => setPending(false))
+                                                        },
+                                                    },
+                                                    {
+                                                        label: '删除共享',
+                                                        danger: true,
+                                                        action: () => onDelete([s]),
+                                                    },
+                                                ]}
+                                            />
+                                        </>
+                                    }
+                                >
+                                    <Box sx={{ display: { xs: 'none', sm: 'block' } }}>
+                                        {s.is_dir ? '目录' : '文件'}
+                                    </Box>
+                                    <SettingStatus
+                                        label={s.enabled ? '已启用' : '已停用'}
+                                        color={s.enabled ? 'success.main' : 'text.secondary'}
+                                    />
+                                    <span>{expiry}</span>
+                                </SettingsRow>
+                            )
+                        })}
+                    </SettingsList>
+                </>
+            )}
+        </Box>
     )
 }

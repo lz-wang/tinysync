@@ -1,15 +1,8 @@
-import {
-    Alert,
-    Button,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
-    Typography,
-} from '@mui/material'
+import { Alert, Button, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material'
 import { useState } from 'react'
 
 import type { APITokenResponse } from '../../api'
+import Dialog from '../settings/SettingsDialog'
 
 interface RevokeTokenDialogProps {
     // 待撤销的 token；null 表示对话框关闭。
@@ -51,11 +44,10 @@ export default function RevokeTokenDialog({ token, onClose, onRevoked }: RevokeT
 
     return (
         <Dialog open={token !== null} onClose={onClose} maxWidth="xs" fullWidth>
-            <DialogTitle>撤销 Token？</DialogTitle>
+            <DialogTitle>撤销令牌？</DialogTitle>
             <DialogContent>
                 <Typography>
-                    撤销「{token?.name}」后，使用该 token 的自动化将立即收到 401。此操作不可恢复，
-                    如需继续使用请创建新 token。
+                    撤销「{token?.name}」后，使用它的脚本将无法继续访问 API。此操作无法撤销。
                 </Typography>
                 {error !== null && (
                     <Alert severity="error" sx={{ mt: 2 }}>

@@ -1,7 +1,6 @@
 import {
     Alert,
     Button,
-    Dialog,
     DialogActions,
     DialogContent,
     DialogTitle,
@@ -12,6 +11,7 @@ import {
 import { useCallback, useState } from 'react'
 
 import { type CredentialResponse, createCredential, updateCredential } from '../../api'
+import Dialog from '../settings/SettingsDialog'
 
 interface CredentialDialogProps {
     open: boolean
@@ -109,7 +109,7 @@ export default function CredentialDialog({
 
     return (
         <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth disableRestoreFocus>
-            <DialogTitle>{credential === null ? '创建凭据' : '编辑凭据'}</DialogTitle>
+            <DialogTitle>{credential === null ? '创建 SSH 凭据' : '编辑 SSH 凭据'}</DialogTitle>
             <DialogContent>
                 <Stack spacing={2} sx={{ pt: 1 }}>
                     {error !== null && <Alert severity="error">{error}</Alert>}

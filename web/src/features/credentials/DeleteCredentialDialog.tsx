@@ -1,7 +1,6 @@
 import {
     Alert,
     Button,
-    Dialog,
     DialogActions,
     DialogContent,
     DialogTitle,
@@ -13,6 +12,7 @@ import {
 import { useState } from 'react'
 
 import { type CredentialResponse, deleteCredential, type SourceResponse } from '../../api'
+import Dialog from '../settings/SettingsDialog'
 
 interface DeleteCredentialDialogProps {
     // 待删除的凭据；null 表示对话框关闭。

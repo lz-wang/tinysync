@@ -97,6 +97,7 @@ describe('NotificationSettings 保存与测试的状态一致性', () => {
         expect((pushoverTest as HTMLButtonElement).disabled).toBe(true)
 
         // Email 同理：未保存修改时禁用。
+        fireEvent.click(screen.getByRole('button', { name: '配置邮件' }))
         const emailTest = screen.getByRole('button', { name: /发送测试邮件/ })
         expect((emailTest as HTMLButtonElement).disabled).toBe(true)
     })
@@ -111,7 +112,7 @@ describe('NotificationSettings 保存与测试的状态一致性', () => {
 
         const switches = screen.getAllByRole('switch')
         fireEvent.click(switches[0])
-        const save = screen.getAllByRole('button', { name: '保存' })[0]
+        const save = screen.getAllByRole('button', { name: '保存配置' })[0]
         await waitFor(() => expect((save as HTMLButtonElement).disabled).toBe(false))
         fireEvent.click(save)
 
@@ -121,15 +122,17 @@ describe('NotificationSettings 保存与测试的状态一致性', () => {
 
     it('Email 修改 Host/Port/To 未保存时测试按钮同样禁用', async () => {
         renderPage()
+        fireEvent.click(await screen.findByRole('button', { name: '配置邮件' }))
         const emailTest = await screen.findByRole('button', { name: /发送测试邮件/ })
         await waitFor(() => expect((emailTest as HTMLButtonElement).disabled).toBe(false))
 
         // 修改 Host（未保存）：Email 卡进入 dirty，测试按钮禁用。
-        const hostField = await screen.findByLabelText('SMTP Host')
+        const hostField = await screen.findByLabelText('SMTP 服务器')
         fireEvent.change(hostField, { target: { value: 'smtp2.example.com' } })
         await waitFor(() => expect((emailTest as HTMLButtonElement).disabled).toBe(true))
 
         // Email dirty 不影响 Pushover 的测试按钮（各卡独立判断）。
+        fireEvent.click(screen.getByRole('button', { name: '配置Pushover' }))
         const pushoverTest = screen.getByRole('button', { name: /发送测试通知/ })
         expect((pushoverTest as HTMLButtonElement).disabled).toBe(false)
     })
@@ -142,7 +145,7 @@ describe('NotificationSettings 保存与测试的状态一致性', () => {
 
         // 启用开关被联动关闭（dirty：保存按钮可用），保存的 patch
         // 携带 enabled=false 与 clear_token。
-        const save = screen.getAllByRole('button', { name: '保存' })[0]
+        const save = screen.getAllByRole('button', { name: '保存配置' })[0]
         await waitFor(() => expect((save as HTMLButtonElement).disabled).toBe(false))
         fireEvent.click(save)
         await waitFor(() =>
@@ -154,4 +157,17 @@ describe('NotificationSettings 保存与测试的状态一致性', () => {
             }),
         )
     })
+})
+
+it('保存 Pushover 时保留未提交的邮件配置', async () => {
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: '配置邮件' }))
+    fireEvent.change(screen.getByLabelText('SMTP 服务器'), {
+        target: { value: 'draft.example.com' },
+    })
+    fireEvent.click(screen.getByRole('switch', { name: '启用Pushover' }))
+    fireEvent.click(screen.getByRole('button', { name: '保存配置' }))
+    await screen.findByText('Pushover 配置已保存。')
+    fireEvent.click(screen.getByRole('button', { name: '配置邮件' }))
+    expect(screen.getByDisplayValue('draft.example.com')).toBeTruthy()
 })

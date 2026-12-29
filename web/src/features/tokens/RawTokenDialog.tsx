@@ -1,7 +1,8 @@
-import { Alert, Box, Button, Dialog, DialogContent, DialogTitle, Typography } from '@mui/material'
+import { Alert, Box, Button, DialogContent, DialogTitle, Typography } from '@mui/material'
 import { useState } from 'react'
 
 import { copyText } from '../../app/clipboard'
+import Dialog from '../settings/SettingsDialog'
 
 interface RawTokenDialogProps {
     // 待展示的 raw token；null 表示关闭。关闭后父组件必须清空
@@ -34,11 +35,10 @@ export default function RawTokenDialog({ token, onClose }: RawTokenDialogProps) 
 
     return (
         <Dialog open={token !== null} onClose={onClose} maxWidth="sm" fullWidth>
-            <DialogTitle>API Token 已创建</DialogTitle>
+            <DialogTitle>API 令牌已创建</DialogTitle>
             <DialogContent>
                 <Alert severity="warning" sx={{ mb: 2 }}>
-                    这是一次性展示：「{token?.name}」的完整 token 关闭本窗口后将无法再次查看，
-                    请立即复制保存。
+                    请立即复制并保存「{token?.name}」的完整令牌。关闭窗口后将无法再次查看。
                 </Alert>
                 <Box
                     sx={{
@@ -65,7 +65,7 @@ export default function RawTokenDialog({ token, onClose }: RawTokenDialogProps) 
                 </Button>
             </Box>
             <Typography variant="caption" color="text.secondary" sx={{ px: 3, pb: 2 }}>
-                提示：数据库只保存 SHA-256 摘要，任何页面与 API 都不会再次返回该 token。
+                提示：数据库只保存 SHA-256 摘要，任何页面与 API 都不会再次返回完整令牌。
             </Typography>
         </Dialog>
     )

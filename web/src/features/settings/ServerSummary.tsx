@@ -4,7 +4,6 @@ import {
     Alert,
     Box,
     Button,
-    Dialog,
     DialogActions,
     DialogContent,
     DialogTitle,
@@ -25,6 +24,7 @@ import {
 } from '../../api'
 import { copyText } from '../../app/clipboard'
 import { useToast } from '../../app/toast'
+import Dialog from './SettingsDialog'
 import SettingsSection from './SettingsSection'
 
 export default function ServerSummary() {
@@ -187,8 +187,7 @@ export default function ServerSummary() {
                     borderRadius: 1.75,
                     display: 'grid',
                     gridTemplateColumns: { xs: '1fr', md: '1fr 1.4fr 1fr' },
-                    py: { xs: 2, md: 2.5 },
-                    rowGap: 2,
+                    py: { xs: 0, md: 2.5 },
                 }}
             >
                 {fields.map(([label, value, copyable]) => (
@@ -197,17 +196,42 @@ export default function ServerSummary() {
                         sx={{
                             minWidth: 0,
                             px: { xs: 2, md: 2.5, lg: 3 },
-                            '& + &': { borderLeft: { md: 1 }, borderColor: { md: 'divider' } },
+                            display: { xs: 'flex', md: 'block' },
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 1,
+                            py: { xs: 1.5, md: 0 },
+                            '& + &': {
+                                borderTop: { xs: 1, md: 0 },
+                                borderLeft: { md: 1 },
+                                borderColor: { xs: 'divider', md: 'divider' },
+                            },
                         }}
                     >
-                        <Typography variant="body2" color="text.secondary">
+                        <Typography
+                            variant="body2"
+                            color="text.secondary"
+                            sx={{ whiteSpace: 'nowrap', fontSize: 13 }}
+                        >
                             {label}
                         </Typography>
                         <Stack
                             direction="row"
-                            sx={{ mt: 0.5, alignItems: 'center', gap: 0.5, minHeight: 28 }}
+                            sx={{
+                                mt: { xs: 0, md: 0.5 },
+                                minWidth: 0,
+                                alignItems: 'center',
+                                gap: 0.5,
+                                minHeight: 28,
+                            }}
                         >
-                            <Typography sx={{ overflowWrap: 'anywhere', fontWeight: 500 }}>
+                            <Typography
+                                sx={{
+                                    overflowWrap: 'anywhere',
+                                    fontWeight: 500,
+                                    fontSize: { xs: 13, md: 15 },
+                                }}
+                            >
                                 {value}
                             </Typography>
                             {copyable && (

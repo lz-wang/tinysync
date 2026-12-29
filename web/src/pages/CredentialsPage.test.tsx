@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -113,7 +113,7 @@ describe('CredentialsPage 创建', () => {
         await screen.findByText('NAS 钥匙')
 
         fireEvent.click(screen.getByRole('button', { name: '创建凭据' }))
-        const nameInput = await screen.findByLabelText(/名称/)
+        const nameInput = within(await screen.findByRole('dialog')).getByLabelText(/名称/)
         fireEvent.change(nameInput, { target: { value: '新钥匙' } })
         fireEvent.change(screen.getByLabelText(/私钥（OpenSSH PEM）/), {
             target: { value: '-----BEGIN OPENSSH PRIVATE KEY-----' },
@@ -155,7 +155,10 @@ describe('CredentialsPage 删除', () => {
         renderPage()
         await screen.findByText('NAS 钥匙')
 
-        fireEvent.click(screen.getByRole('button', { name: '删除 NAS 钥匙' }))
+        const more = screen.getByRole('button', { name: '更多操作 NAS 钥匙' })
+        more.focus()
+        fireEvent.click(more)
+        fireEvent.click(await screen.findByRole('menuitem', { name: '删除' }))
 
         expect(await screen.findByText(/正在引用此凭据/)).toBeTruthy()
         expect(screen.getByText('NAS 源')).toBeTruthy()
@@ -171,7 +174,10 @@ describe('CredentialsPage 删除', () => {
         renderPage()
         await screen.findByText('备用钥匙')
 
-        fireEvent.click(screen.getByRole('button', { name: '删除 备用钥匙' }))
+        const more = screen.getByRole('button', { name: '更多操作 备用钥匙' })
+        more.focus()
+        fireEvent.click(more)
+        fireEvent.click(await screen.findByRole('menuitem', { name: '删除' }))
 
         expect(await screen.findByText('删除凭据？')).toBeTruthy()
         fireEvent.click(screen.getByRole('button', { name: '删除' }))

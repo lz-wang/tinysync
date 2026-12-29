@@ -1,34 +1,20 @@
-import NotificationsActiveOutlinedIcon from '@mui/icons-material/NotificationsActiveOutlined'
-import {
-    Button,
-    Card,
-    CardContent,
-    Chip,
-    Divider,
-    FormControlLabel,
-    Stack,
-    Switch,
-    Typography,
-} from '@mui/material'
+import ChannelIcon from '@mui/icons-material/NotificationsActiveOutlined'
+import { Button, Chip, Stack, Typography } from '@mui/material'
 import { useState } from 'react'
 
 import type { PushoverSettingsPatch, PushoverSettingsResponse } from '../../api'
 import SecretField from '../sources/SecretField'
+import { NotificationChannel, type ChannelControls } from './NotificationChannel'
 
 // PushoverSettings 是 Pushover 渠道配置卡：secret 三态（留空保留 /
 // 清除删除 / 输入替换），保存与发送测试通知在同一卡片内完成。
 export default function PushoverSettings({
     settings,
-    saving,
-    testing,
     onSave,
-    onTest,
-}: {
+    ...controls
+}: ChannelControls & {
     settings: PushoverSettingsResponse
-    saving: boolean
-    testing: boolean
     onSave: (patch: PushoverSettingsPatch) => void
-    onTest: () => Promise<void>
 }) {
     const [enabled, setEnabled] = useState(settings.enabled)
     const [token, setToken] = useState('')
@@ -100,80 +86,43 @@ export default function PushoverSettings({
     }
 
     return (
-        <Card variant="outlined">
-            <CardContent>
-                <Stack spacing={2}>
-                    <Stack
-                        direction="row"
-                        spacing={1}
-                        sx={{ alignItems: 'center', justifyContent: 'space-between' }}
-                    >
-                        <Typography variant="h6">Pushover</Typography>
-                        <FormControlLabel
-                            control={
-                                <Switch
-                                    checked={enabled}
-                                    onChange={event => setEnabled(event.target.checked)}
-                                />
-                            }
-                            label="启用"
-                            labelPlacement="start"
-                        />
-                    </Stack>
-                    <Divider />
-                    <SecretField
-                        label="Application Token"
-                        value={token}
-                        dirty={token !== ''}
-                        cleared={false}
-                        chip={secretChip(settings.token_configured, clearToken, () =>
-                            setClearToken(true),
-                        )}
-                        onChange={value => {
-                            setToken(value)
-                            if (value !== '') setClearToken(false)
-                        }}
-                        onClear={() => setToken('')}
-                    />
-                    <SecretField
-                        label="User Key"
-                        value={userKey}
-                        dirty={userKey !== ''}
-                        cleared={false}
-                        chip={secretChip(settings.user_key_configured, clearUserKey, () =>
-                            setClearUserKey(true),
-                        )}
-                        onChange={value => {
-                            setUserKey(value)
-                            if (value !== '') setClearUserKey(false)
-                        }}
-                        onClear={() => setUserKey('')}
-                    />
-                    <Stack direction="row" spacing={1}>
-                        <Button variant="contained" disabled={saving || !dirty} onClick={save}>
-                            保存
-                        </Button>
-                        <Button
-                            startIcon={<NotificationsActiveOutlinedIcon />}
-                            disabled={
-                                dirty ||
-                                saving ||
-                                testing ||
-                                !settings.enabled ||
-                                !settings.token_configured ||
-                                !settings.user_key_configured
-                            }
-                            onClick={() => void onTest()}
-                        >
-                            发送测试通知
-                        </Button>
-                    </Stack>
-                    <Typography variant="caption" color="text.secondary">
-                        任务完成（成功 / 失败 /
-                        取消）后推送一条摘要；测试使用已保存的配置，配置保存后立即生效，无需重启。
-                    </Typography>
-                </Stack>
-            </CardContent>
-        </Card>
+        <NotificationChannel
+            {...controls}
+            name="Pushover"
+            configured={settings.token_configured && settings.user_key_configured}
+            description="使用应用令牌和用户密钥推送"
+            icon={<ChannelIcon />}
+            enabled={enabled}
+            onEnabled={setEnabled}
+            dirty={dirty}
+            save={save}
+        >
+            <SecretField
+                label="应用令牌（Application Token）"
+                value={token}
+                dirty={token !== ''}
+                cleared={false}
+                chip={secretChip(settings.token_configured, clearToken, () => setClearToken(true))}
+                onChange={value => {
+                    setToken(value)
+                    if (value !== '') setClearToken(false)
+                }}
+                onClear={() => setToken('')}
+            />
+            <SecretField
+                label="用户密钥（User Key）"
+                value={userKey}
+                dirty={userKey !== ''}
+                cleared={false}
+                chip={secretChip(settings.user_key_configured, clearUserKey, () =>
+                    setClearUserKey(true),
+                )}
+                onChange={value => {
+                    setUserKey(value)
+                    if (value !== '') setClearUserKey(false)
+                }}
+                onClear={() => setUserKey('')}
+            />
+        </NotificationChannel>
     )
 }

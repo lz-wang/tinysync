@@ -5,7 +5,6 @@ import {
     Avatar,
     Box,
     Button,
-    Dialog,
     DialogActions,
     DialogContent,
     DialogTitle,
@@ -21,6 +20,7 @@ import { updateProfile } from '../../api'
 import { useToast } from '../../app/toast'
 import { useAuth } from '../auth/AuthProvider'
 import ServerSummary from './ServerSummary'
+import Dialog from './SettingsDialog'
 import SettingsSection from './SettingsSection'
 import ThemeOptions from './ThemeOptions'
 
@@ -285,8 +285,11 @@ function Profile() {
                 sx={{
                     gap: 1,
                     flexWrap: 'wrap',
+                    width: { xs: '100%', sm: 'auto' },
                     '& .MuiButton-outlined': {
                         borderColor: 'divider',
+                        flex: { xs: 1, sm: 'none' },
+                        whiteSpace: 'nowrap',
                         px: { xs: 1, sm: 2 },
                         fontSize: { xs: 13, sm: 14 },
                     },
@@ -329,7 +332,7 @@ export default function AccountSettings() {
         }
     }
     return (
-        <Stack sx={{ gap: 2.75, maxWidth: 1024 }}>
+        <Stack sx={{ gap: 2.75, maxWidth: 1040 }}>
             <SettingsSection title="我的账号">
                 <Profile />
             </SettingsSection>

@@ -3,7 +3,6 @@ import {
     Box,
     Button,
     Checkbox,
-    Dialog,
     DialogActions,
     DialogContent,
     DialogTitle,
@@ -16,6 +15,7 @@ import {
 import { type FormEvent, useCallback, useState } from 'react'
 
 import type { APITokenScope, CreateAPITokenInput } from '../../api'
+import Dialog from '../settings/SettingsDialog'
 
 // scopeOptions 是可选 scope 及说明；admin 蕴含 read + run。
 const scopeOptions: Array<{ value: APITokenScope; label: string; hint: string }> = [
@@ -31,7 +31,7 @@ interface CreateTokenDialogProps {
     onCreated: (input: CreateAPITokenInput) => Promise<void>
 }
 
-// CreateTokenDialog 创建 API Token：名称、scope 复选与可选过期
+// CreateTokenDialog 创建 API 令牌：名称、scope 复选与可选过期
 // 时刻。scope / 过期创建后不可变。
 export default function CreateTokenDialog({ open, onClose, onCreated }: CreateTokenDialogProps) {
     const [name, setName] = useState('')
@@ -91,7 +91,7 @@ export default function CreateTokenDialog({ open, onClose, onCreated }: CreateTo
     return (
         <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
             <Box component="form" onSubmit={event => void handleSubmit(event)}>
-                <DialogTitle>创建 API Token</DialogTitle>
+                <DialogTitle>创建 API 令牌</DialogTitle>
                 <DialogContent>
                     <Stack spacing={2} sx={{ pt: 1 }}>
                         <TextField

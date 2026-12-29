@@ -326,6 +326,9 @@ export default function AppShell() {
                     sx={{
                         minHeight: '60px !important',
                         px: current === settings ? { xs: 2, md: 4 } : undefined,
+                        maxWidth: current === settings ? 1104 : undefined,
+                        mx: 'auto',
+                        width: '100%',
                     }}
                 >
                     <IconButton
@@ -386,7 +389,7 @@ export default function AppShell() {
             <Box component="main" sx={{ flexGrow: 1, minWidth: 0, pt: '60px', overflowX: 'clip' }}>
                 <Box
                     sx={{
-                        maxWidth: 1440,
+                        maxWidth: current === settings ? 1104 : 1440,
                         mx: 'auto',
                         p: { xs: 2, md: current === settings ? 4 : 3 },
                     }}
