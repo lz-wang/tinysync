@@ -11,9 +11,8 @@ import {
     AppBar,
     Avatar,
     Box,
-    createTheme,
+    alpha,
     Drawer,
-    ThemeProvider,
     IconButton,
     List,
     ListItemButton,
@@ -23,7 +22,7 @@ import {
     useMediaQuery,
     useTheme,
 } from '@mui/material'
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 
 import { useAuth } from '../features/auth/AuthProvider'
@@ -151,7 +150,10 @@ function Navigation({
                         right: 12,
                         height: 48,
                         borderRadius: '10px',
-                        bgcolor: theme.palette.mode === 'dark' ? '#1e3763' : '#d8e7ff',
+                        bgcolor: alpha(
+                            theme.palette.primary.main,
+                            theme.palette.action.selectedOpacity,
+                        ),
                         pointerEvents: 'none',
                     }}
                 />
@@ -276,25 +278,6 @@ export default function AppShell() {
         [settings, ...items].find(
             item => item.to !== '/' && location.pathname.startsWith(item.to),
         ) ?? items[0]
-    const personal = location.pathname === settings.to || location.pathname === settings.to + '/'
-    const pageTheme = useMemo(() => {
-        if (!personal) return theme
-        const mode = theme.palette.mode
-        const dark = mode === 'dark'
-        return createTheme({
-            motion: { reducedMotion: 'system' },
-            palette: {
-                mode,
-                primary: { main: dark ? '#90caf9' : '#2196f3' },
-                background: dark
-                    ? { default: '#0f0f10', paper: '#1b1b1d' }
-                    : { default: '#f5f7fa', paper: '#fff' },
-            },
-            shape: { borderRadius: 8 },
-            typography: { fontFamily: theme.typography.fontFamily },
-            components: { MuiButton: { defaultProps: { disableElevation: true } } },
-        })
-    }, [personal, theme])
     const sidebar = (permanent: boolean) => {
         const compact = permanent && collapsed
         return (
@@ -319,106 +302,98 @@ export default function AppShell() {
         )
     }
     return (
-        <ThemeProvider theme={pageTheme}>
-            <Box
+        <Box
+            sx={{
+                display: 'flex',
+                minHeight: '100vh',
+                bgcolor: 'background.default',
+                color: 'text.primary',
+            }}
+        >
+            <AppBar
+                position="fixed"
+                color="transparent"
+                elevation={0}
                 sx={{
-                    display: 'flex',
-                    minHeight: '100vh',
-                    bgcolor: 'background.default',
-                    color: 'text.primary',
+                    width: desktop ? `calc(100% - ${width}px)` : '100%',
+                    transition: drawerTransition,
+                    borderBottom: 1,
+                    borderColor: 'divider',
+                    bgcolor: 'background.paper',
                 }}
             >
-                <AppBar
-                    position="fixed"
-                    color="transparent"
-                    elevation={0}
+                <Toolbar
                     sx={{
-                        width: desktop ? `calc(100% - ${width}px)` : '100%',
-                        transition: drawerTransition,
-                        borderBottom: 1,
-                        borderColor: 'divider',
-                        bgcolor: current === settings ? 'background.paper' : 'background.default',
+                        minHeight: '60px !important',
+                        px: current === settings ? { xs: 2, md: 4 } : undefined,
                     }}
                 >
-                    <Toolbar
-                        sx={{
-                            minHeight: '60px !important',
-                            px: current === settings ? { xs: 2, md: 4 } : undefined,
-                        }}
+                    <IconButton
+                        aria-label="打开导航"
+                        onClick={() => setMobileOpen(true)}
+                        sx={{ display: { md: 'none' }, mr: 1 }}
                     >
-                        <IconButton
-                            aria-label="打开导航"
-                            onClick={() => setMobileOpen(true)}
-                            sx={{ display: { md: 'none' }, mr: 1 }}
-                        >
-                            <MenuIcon />
-                        </IconButton>
-                        {current === settings ? (
-                            <SettingsTabs />
-                        ) : (
-                            <>
-                                <Typography variant="h6" sx={{ fontWeight: 700, flex: 1 }}>
-                                    {current.label}
-                                </Typography>
-                                <Box id="overview-health" sx={{ mr: 1 }} />
-                            </>
-                        )}
-                    </Toolbar>
-                </AppBar>
-                <Box
-                    component="nav"
-                    sx={{ width: desktop ? width : 0, transition: drawerTransition, flexShrink: 0 }}
+                        <MenuIcon />
+                    </IconButton>
+                    {current === settings ? (
+                        <SettingsTabs />
+                    ) : (
+                        <>
+                            <Typography variant="h6" sx={{ fontWeight: 700, flex: 1 }}>
+                                {current.label}
+                            </Typography>
+                            <Box id="overview-health" sx={{ mr: 1 }} />
+                        </>
+                    )}
+                </Toolbar>
+            </AppBar>
+            <Box
+                component="nav"
+                sx={{ width: desktop ? width : 0, transition: drawerTransition, flexShrink: 0 }}
+            >
+                <Drawer
+                    variant="temporary"
+                    open={mobileOpen && !desktop}
+                    transitionDuration={reduce ? 0 : 390}
+                    slotProps={{ transition: { easing: panelEasing } }}
+                    onClose={() => setMobileOpen(false)}
+                    sx={{
+                        display: { md: 'none' },
+                        '& .MuiDrawer-paper': {
+                            width: expandedWidth,
+                            borderRadius: '0 24px 24px 0',
+                        },
+                    }}
                 >
-                    <Drawer
-                        variant="temporary"
-                        open={mobileOpen && !desktop}
-                        transitionDuration={reduce ? 0 : 390}
-                        slotProps={{ transition: { easing: panelEasing } }}
-                        onClose={() => setMobileOpen(false)}
-                        sx={{
-                            display: { md: 'none' },
-                            '& .MuiDrawer-paper': {
-                                width: expandedWidth,
-                                borderRadius: '0 24px 24px 0',
-                            },
-                        }}
-                    >
-                        {sidebar(false)}
-                    </Drawer>
-                    <Drawer
-                        variant="permanent"
-                        sx={{
-                            display: { xs: 'none', md: 'block' },
-                            '& .MuiDrawer-paper': {
-                                bgcolor: theme =>
-                                    theme.palette.mode === 'dark' && !personal
-                                        ? '#101827'
-                                        : 'background.paper',
-                                width,
-                                transition: drawerTransition,
-                                boxSizing: 'border-box',
-                                overflowX: 'hidden',
-                            },
-                        }}
-                    >
-                        {sidebar(true)}
-                    </Drawer>
-                </Box>
-                <Box
-                    component="main"
-                    sx={{ flexGrow: 1, minWidth: 0, pt: '60px', overflowX: 'clip' }}
+                    {sidebar(false)}
+                </Drawer>
+                <Drawer
+                    variant="permanent"
+                    sx={{
+                        display: { xs: 'none', md: 'block' },
+                        '& .MuiDrawer-paper': {
+                            bgcolor: 'background.paper',
+                            width,
+                            transition: drawerTransition,
+                            boxSizing: 'border-box',
+                            overflowX: 'hidden',
+                        },
+                    }}
                 >
-                    <Box
-                        sx={{
-                            maxWidth: 1440,
-                            mx: 'auto',
-                            p: { xs: 2, md: current === settings ? 4 : 3 },
-                        }}
-                    >
-                        <Outlet />
-                    </Box>
+                    {sidebar(true)}
+                </Drawer>
+            </Box>
+            <Box component="main" sx={{ flexGrow: 1, minWidth: 0, pt: '60px', overflowX: 'clip' }}>
+                <Box
+                    sx={{
+                        maxWidth: 1440,
+                        mx: 'auto',
+                        p: { xs: 2, md: current === settings ? 4 : 3 },
+                    }}
+                >
+                    <Outlet />
                 </Box>
             </Box>
-        </ThemeProvider>
+        </Box>
     )
 }

@@ -44,26 +44,12 @@ export function Providers({ children }: { children: ReactNode }) {
             createTheme({
                 motion: { reducedMotion: 'system' },
                 palette: {
-                    divider: mode === 'dark' ? '#29374c' : '#dce3ee',
-                    text:
-                        mode === 'dark'
-                            ? { primary: '#f0f4fa', secondary: '#9caec5' }
-                            : { primary: '#19273d', secondary: '#52637a' },
                     mode,
-                    primary: { main: mode === 'dark' ? '#92b7ff' : '#215dc1' },
-                    ...(mode === 'dark'
-                        ? {
-                              success: { main: '#4ade80' },
-                              error: { main: '#f87171' },
-                              info: { main: '#38bdf8' },
-                              warning: { main: '#fbbf24' },
-                              action: { hover: '#1e2b40' },
-                          }
-                        : {}),
+                    primary: { main: mode === 'dark' ? '#90caf9' : '#2196f3' },
                     background:
                         mode === 'dark'
-                            ? { default: '#0b1120', paper: '#151f30' }
-                            : { default: '#f3f6fc', paper: '#ffffff' },
+                            ? { default: '#0f0f10', paper: '#1b1b1d' }
+                            : { default: '#f5f7fa', paper: '#fff' },
                 },
                 shape: { borderRadius: 8 },
                 typography: {
@@ -92,13 +78,6 @@ export function Providers({ children }: { children: ReactNode }) {
                         defaultProps: { disableElevation: true },
                         styleOverrides: {
                             root: { borderRadius: 8 },
-                            contained: {
-                                '&.MuiButton-colorPrimary:not(.Mui-disabled)': {
-                                    backgroundColor: mode === 'dark' ? '#3866ce' : '#215dc1',
-                                    color: '#fff',
-                                    '&:hover': { backgroundColor: '#2852b2' },
-                                },
-                            },
                             sizeMedium: { minHeight: 40 },
                         },
                     },
@@ -107,10 +86,10 @@ export function Providers({ children }: { children: ReactNode }) {
                     MuiMenu: { styleOverrides: { paper: { borderRadius: 10 } } },
                     MuiTableCell: {
                         styleOverrides: {
-                            head: {
-                                backgroundColor: mode === 'dark' ? '#1d2a40' : '#eaf0fa',
+                            head: ({ theme }) => ({
+                                backgroundColor: theme.palette.background.default,
                                 fontWeight: 600,
-                            },
+                            }),
                         },
                     },
                     // MUI Snackbar 出厂默认在左下角；产品约定 toast 默认右下角，
