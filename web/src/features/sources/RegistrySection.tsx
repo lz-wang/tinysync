@@ -1,6 +1,7 @@
 import AddOutlinedIcon from '@mui/icons-material/AddOutlined'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
+import { TextField } from '@mui/material'
 import {
     Box,
     Button,
@@ -20,12 +21,14 @@ import { useCallback, useEffect, useState } from 'react'
 import { deleteRegistry, listRegistries, type RegistryKind, type RegistryResponse } from '../../api'
 import { ConfirmDialog } from '../../app/ConfirmDialog'
 import { useToast } from '../../app/toast'
+import { Heading, NameCell } from '../../app/Workspace'
 import RegistryDialog from './RegistryDialog'
 
 // RegistrySection 是「同步源」页的 Registry 分区（oci-sync 设置面板
 // 移植，存储改为逐项 CRUD）：primary 表（同步目标）与 mirror 表（上游
 // 加速器）。oci 任务的目标 Registry（dst_servers）引用这里的配置名。
-export default function RegistrySection() {
+export default function RegistrySection({ view }: { view?: 'registry' | 'mirror' }) {
+    const [query, setQuery] = useState('')
     const toast = useToast()
     const [registries, setRegistries] = useState<RegistryResponse[] | null>(null)
     const [dialogOpen, setDialogOpen] = useState(false)
@@ -77,45 +80,42 @@ export default function RegistrySection() {
         }
     }
 
-    const primaries = (registries ?? []).filter(row => row.kind === 'primary')
-    const mirrors = (registries ?? []).filter(row => row.kind === 'mirror')
+    const term = query.trim().toLowerCase()
+    const visible = (registries ?? []).filter(r =>
+        [r.name, r.host, ...(r.mirrors ?? [])].some(t => t.toLowerCase().includes(term)),
+    )
+    const primaries = visible.filter(row => row.kind === 'primary')
+    const mirrors = visible.filter(row => row.kind === 'mirror')
     return (
         <Stack spacing={2}>
-            <Stack
-                direction={{ xs: 'column', md: 'row' }}
-                spacing={1}
-                sx={{ alignItems: { md: 'center' }, justifyContent: 'space-between' }}
-            >
-                <Box>
-                    <Typography variant="subtitle1" sx={{ fontWeight: 650 }}>
-                        Registry 配置
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary">
-                        OCI 镜像同步的目标仓库（primary）与上游加速器（mirror）。
-                    </Typography>
-                </Box>
-                <Stack direction="row" spacing={1}>
-                    <Button
-                        variant="outlined"
-                        startIcon={<AddOutlinedIcon />}
-                        onClick={() => openCreate('mirror')}
-                    >
-                        添加加速源
-                    </Button>
-                    <Button
-                        variant="contained"
-                        startIcon={<AddOutlinedIcon />}
-                        onClick={() => openCreate('primary')}
-                    >
-                        添加 Registry
-                    </Button>
-                </Stack>
-            </Stack>
-            <Stack spacing={3}>
-                <Box
-                    sx={{ border: 1, borderColor: 'divider', borderRadius: 1.5, overflowX: 'auto' }}
+            <Heading title={view === 'mirror' ? '镜像加速源' : '目标 Registry'}>
+                <Button
+                    variant="contained"
+                    startIcon={<AddOutlinedIcon />}
+                    onClick={() => openCreate(view === 'mirror' ? 'mirror' : 'primary')}
                 >
-                    <Table size="small">
+                    {view === 'mirror' ? '添加加速源' : '添加 Registry'}
+                </Button>
+            </Heading>
+            <TextField
+                size="small"
+                sx={{ maxWidth: 360 }}
+                placeholder="搜索名称或地址"
+                value={query}
+                onChange={e => setQuery(e.target.value)}
+            />
+            {view !== 'mirror' && (
+                <Box
+                    sx={{
+                        border: 1,
+                        borderColor: 'divider',
+                        containerType: 'inline-size',
+                        bgcolor: 'background.paper',
+                        borderRadius: '14px',
+                        overflowX: 'auto',
+                    }}
+                >
+                    <Table className="compact-list" size="small">
                         <TableHead>
                             <TableRow>
                                 <TableCell>名称</TableCell>
@@ -127,7 +127,9 @@ export default function RegistrySection() {
                         <TableBody>
                             {primaries.map(registry => (
                                 <TableRow hover key={registry.id}>
-                                    <TableCell sx={{ fontWeight: 600 }}>{registry.name}</TableCell>
+                                    <TableCell sx={{ fontWeight: 600 }}>
+                                        <NameCell image>{registry.name}</NameCell>
+                                    </TableCell>
                                     <TableCell
                                         sx={{ fontFamily: 'monospace', wordBreak: 'break-all' }}
                                     >
@@ -216,7 +218,9 @@ export default function RegistrySection() {
                                             color="text.secondary"
                                             sx={{ py: 3, textAlign: 'center' }}
                                         >
-                                            暂无 Registry 配置。OCI 任务需要一个目标 Registry。
+                                            {term
+                                                ? '没有匹配的 Registry。'
+                                                : '暂无 Registry 配置。OCI 任务需要一个目标 Registry。'}
                                         </Typography>
                                     </TableCell>
                                 </TableRow>
@@ -224,10 +228,19 @@ export default function RegistrySection() {
                         </TableBody>
                     </Table>
                 </Box>
+            )}
+            {view !== 'registry' && (
                 <Box
-                    sx={{ border: 1, borderColor: 'divider', borderRadius: 1.5, overflowX: 'auto' }}
+                    sx={{
+                        border: 1,
+                        borderColor: 'divider',
+                        containerType: 'inline-size',
+                        bgcolor: 'background.paper',
+                        borderRadius: '14px',
+                        overflowX: 'auto',
+                    }}
                 >
-                    <Table size="small">
+                    <Table className="compact-list" size="small">
                         <TableHead>
                             <TableRow>
                                 <TableCell>名称</TableCell>
@@ -239,7 +252,9 @@ export default function RegistrySection() {
                         <TableBody>
                             {mirrors.map(mirror => (
                                 <TableRow hover key={mirror.id}>
-                                    <TableCell sx={{ fontWeight: 600 }}>{mirror.name}</TableCell>
+                                    <TableCell sx={{ fontWeight: 600 }}>
+                                        <NameCell image>{mirror.name}</NameCell>
+                                    </TableCell>
                                     <TableCell sx={{ fontFamily: 'monospace' }}>
                                         {mirror.host}
                                     </TableCell>
@@ -285,8 +300,9 @@ export default function RegistrySection() {
                                             color="text.secondary"
                                             sx={{ py: 3, textAlign: 'center' }}
                                         >
-                                            暂无加速源。为 docker.io
-                                            等上游配置加速器以提升拉取速度。
+                                            {term
+                                                ? '没有匹配的加速源。'
+                                                : '暂无加速源。为 docker.io 等上游配置加速器以提升拉取速度。'}
                                         </Typography>
                                     </TableCell>
                                 </TableRow>
@@ -294,7 +310,7 @@ export default function RegistrySection() {
                         </TableBody>
                     </Table>
                 </Box>
-            </Stack>
+            )}
             <RegistryDialog
                 open={dialogOpen}
                 registry={editing}

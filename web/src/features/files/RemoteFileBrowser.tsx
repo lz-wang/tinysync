@@ -77,7 +77,11 @@ export default function RemoteFileBrowser() {
         [showHidden, sourceId],
     )
 
-    if (sources === null && loadError === null) {
+    if (
+        loadError === null &&
+        (sources === null ||
+            (sources.length > 0 && !sources.some(source => source.id === sourceId)))
+    ) {
         return (
             <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
                 <CircularProgress />

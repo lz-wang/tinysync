@@ -1,7 +1,6 @@
 import AddOutlinedIcon from '@mui/icons-material/AddOutlined'
 import CloudOutlined from '@mui/icons-material/CloudOutlined'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined'
-import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import FolderOutlined from '@mui/icons-material/FolderOutlined'
 import GitHub from '@mui/icons-material/GitHub'
 import LanguageOutlined from '@mui/icons-material/LanguageOutlined'
@@ -19,7 +18,6 @@ import {
     DialogActions,
     DialogContent,
     DialogTitle,
-    IconButton,
     InputAdornment,
     MenuItem,
     Paper,
@@ -56,7 +54,9 @@ import {
 } from '../api'
 import { useToast } from '../app/toast'
 import { usePageTitle } from '../app/usePageTitle'
+import { Heading, NameCell, SortMenu } from '../app/Workspace'
 import { remoteFilesPath } from '../features/files/routes'
+import { RowMenu } from '../features/settings/SettingsList'
 import DeleteSourceDialog from '../features/sources/DeleteSourceDialog'
 import RegistrySection from '../features/sources/RegistrySection'
 import SourceDialog from '../features/sources/SourceDialog'
@@ -76,7 +76,16 @@ const icons = {
 }
 type Checks = Record<string, { ok: boolean; version: string; time: string }>
 export default function SourcesPage() {
+    const [params] = useSearchParams()
+    const view = params.get('tab')
     usePageTitle('同步源')
+    return view === 'registry' || view === 'mirror' ? (
+        <RegistrySection key={view} view={view} />
+    ) : (
+        <FileSources />
+    )
+}
+function FileSources() {
     const toast = useToast()
     const [sources, setSources] = useState<SourceResponse[] | null>(null)
     const [loadError, setLoadError] = useState<string | null>(null)
@@ -259,7 +268,6 @@ export default function SourcesPage() {
                     </DialogActions>
                 </Dialog>
             </Stack>
-            <RegistrySection />
         </Stack>
     )
 }
@@ -287,6 +295,7 @@ function SourceTable({
     onBatchDelete: (sources: SourceResponse[]) => void
     onEnabledChanged: (source: SourceResponse, enabled: boolean) => void
 }) {
+    const [batch, setBatch] = useState(false)
     const [selected, setSelected] = useState<string[]>([])
     const [query, setQuery] = useState('')
     const [type, setType] = useState('all')
@@ -365,29 +374,34 @@ function SourceTable({
     const someVisible = paginated.some(source => selected.includes(source.id))
     return (
         <Stack spacing={2} sx={{ flex: 1, minHeight: 0 }}>
-            <Stack
-                direction={{ xs: 'column', md: 'row' }}
-                spacing={1}
-                sx={{ alignItems: { md: 'center' } }}
-            >
+            <Heading title="文件同步源">
+                <Button
+                    onClick={() => {
+                        setBatch(!batch)
+                        setSelected([])
+                    }}
+                >
+                    {batch ? '取消选择' : '批量选择'}
+                </Button>{' '}
                 <Button variant="contained" startIcon={<AddOutlinedIcon />} onClick={onAdd}>
                     添加同步源
                 </Button>
-                {chosen.length > 0 && (
-                    <>
-                        <Typography variant="body2">已选 {chosen.length} 项</Typography>
-                        <Button
-                            size="small"
-                            color="error"
-                            variant="outlined"
-                            startIcon={<DeleteOutlineIcon />}
-                            onClick={() => onBatchDelete(chosen)}
-                        >
-                            批量删除
-                        </Button>
-                    </>
-                )}
-                <Box sx={{ flexGrow: 1 }} />
+            </Heading>
+            {chosen.length > 0 && (
+                <Stack direction="row" spacing={1}>
+                    <Typography variant="body2">已选 {chosen.length} 项</Typography>
+                    <Button
+                        size="small"
+                        color="error"
+                        variant="outlined"
+                        startIcon={<DeleteOutlineIcon />}
+                        onClick={() => onBatchDelete(chosen)}
+                    >
+                        批量删除
+                    </Button>
+                </Stack>
+            )}
+            <Stack className="filters">
                 <TextField
                     size="small"
                     placeholder="搜索名称、类型或位置"
@@ -441,6 +455,12 @@ function SourceTable({
                     <MenuItem value="true">已启用</MenuItem>
                     <MenuItem value="false">已停用</MenuItem>
                 </TextField>
+                <SortMenu<SortField>
+                    labels={{ name: '名称', type: '类型', location: '位置', enabled: '状态' }}
+                    current={sort.field}
+                    direction={sort.direction}
+                    onSort={toggleSort}
+                />
             </Stack>
             <Paper
                 variant="outlined"
@@ -461,36 +481,40 @@ function SourceTable({
                         containerType: 'inline-size',
                         borderTopLeftRadius: 'inherit',
                         borderTopRightRadius: 'inherit',
-                        maxHeight: '62dvh',
                     }}
                 >
-                    <Table size="small" sx={{ minWidth: 840, '& td': { py: 1.25 } }}>
+                    <Table size="small" className={batch ? 'compact-list batch' : 'compact-list'}>
                         <TableHead>
                             <TableRow>
-                                <TableCell padding="checkbox">
-                                    <Checkbox
-                                        size="small"
-                                        checked={allVisible}
-                                        indeterminate={someVisible && !allVisible}
-                                        onChange={event =>
-                                            setSelected(
-                                                event.target.checked
-                                                    ? [
-                                                          ...new Set([
-                                                              ...selected,
-                                                              ...paginated.map(source => source.id),
-                                                          ]),
-                                                      ]
-                                                    : selected.filter(
-                                                          id =>
-                                                              !paginated.some(
-                                                                  source => source.id === id,
-                                                              ),
-                                                      ),
-                                            )
-                                        }
-                                    />
-                                </TableCell>
+                                {batch && (
+                                    <TableCell padding="checkbox">
+                                        <Checkbox
+                                            size="small"
+                                            slotProps={{ input: { 'aria-label': '全选本页' } }}
+                                            checked={allVisible}
+                                            indeterminate={someVisible && !allVisible}
+                                            onChange={event =>
+                                                setSelected(
+                                                    event.target.checked
+                                                        ? [
+                                                              ...new Set([
+                                                                  ...selected,
+                                                                  ...paginated.map(
+                                                                      source => source.id,
+                                                                  ),
+                                                              ]),
+                                                          ]
+                                                        : selected.filter(
+                                                              id =>
+                                                                  !paginated.some(
+                                                                      source => source.id === id,
+                                                                  ),
+                                                          ),
+                                                )
+                                            }
+                                        />
+                                    </TableCell>
+                                )}
                                 <TableCell>{header('名称', 'name')}</TableCell>
                                 <TableCell>{header('类型', 'type')}</TableCell>
                                 <TableCell>{header('位置', 'location')}</TableCell>
@@ -505,43 +529,50 @@ function SourceTable({
                                     hover
                                     selected={selected.includes(source.id)}
                                 >
-                                    <TableCell padding="checkbox">
-                                        <Checkbox
-                                            size="small"
-                                            checked={selected.includes(source.id)}
-                                            onChange={event =>
-                                                setSelected(prev =>
-                                                    event.target.checked
-                                                        ? [...prev, source.id]
-                                                        : prev.filter(id => id !== source.id),
-                                                )
-                                            }
-                                        />
+                                    {batch && (
+                                        <TableCell padding="checkbox">
+                                            <Checkbox
+                                                size="small"
+                                                slotProps={{
+                                                    input: { 'aria-label': '选择 ' + source.name },
+                                                }}
+                                                checked={selected.includes(source.id)}
+                                                onChange={event =>
+                                                    setSelected(prev =>
+                                                        event.target.checked
+                                                            ? [...prev, source.id]
+                                                            : prev.filter(id => id !== source.id),
+                                                    )
+                                                }
+                                            />
+                                        </TableCell>
+                                    )}
+                                    <TableCell className="name">
+                                        <NameCell icon={<Box component={icons[source.type]} />}>
+                                            <Typography
+                                                component={RouterLink}
+                                                to={remoteFilesPath(source.id)}
+                                                variant="body2"
+                                                sx={{
+                                                    fontWeight: 500,
+                                                    color: 'primary.main',
+                                                    textDecoration: 'none',
+                                                    '&:hover': { textDecoration: 'underline' },
+                                                }}
+                                            >
+                                                {source.name}
+                                            </Typography>
+                                            <Typography
+                                                variant="caption"
+                                                color="text.secondary"
+                                                sx={{ display: 'block' }}
+                                            >
+                                                {counts === null ? '—' : (counts[source.id] ?? 0)}{' '}
+                                                个任务
+                                            </Typography>
+                                        </NameCell>
                                     </TableCell>
-                                    <TableCell>
-                                        <Typography
-                                            component={RouterLink}
-                                            to={remoteFilesPath(source.id)}
-                                            variant="body2"
-                                            sx={{
-                                                fontWeight: 500,
-                                                color: 'primary.main',
-                                                textDecoration: 'none',
-                                                '&:hover': { textDecoration: 'underline' },
-                                            }}
-                                        >
-                                            {source.name}
-                                        </Typography>
-                                        <Typography
-                                            variant="caption"
-                                            color="text.secondary"
-                                            sx={{ display: 'block' }}
-                                        >
-                                            {counts === null ? '—' : (counts[source.id] ?? 0)}{' '}
-                                            个任务
-                                        </Typography>
-                                    </TableCell>
-                                    <TableCell>
+                                    <TableCell className="hidden-small">
                                         <Stack
                                             direction="row"
                                             spacing={1}
@@ -570,7 +601,9 @@ function SourceTable({
                                     <TableCell
                                         sx={{ fontFamily: 'monospace', wordBreak: 'break-all' }}
                                     >
-                                        {locationSummary(source)}
+                                        <span className="path-end" title={locationSummary(source)}>
+                                            <bdi dir="ltr">{locationSummary(source)}</bdi>
+                                        </span>
                                         <Typography
                                             variant="caption"
                                             sx={{ display: 'block' }}
@@ -587,7 +620,7 @@ function SourceTable({
                                                 : `上次测试${checks[source.id].ok ? '成功' : '失败'} · ${checks[source.id].time}`}
                                         </Typography>
                                     </TableCell>
-                                    <TableCell>
+                                    <TableCell className="status">
                                         <Tooltip title={source.enabled ? '停用' : '启用'}>
                                             <Chip
                                                 component="button"
@@ -616,7 +649,7 @@ function SourceTable({
                                             >
                                                 <span>
                                                     <Button
-                                                        variant="outlined"
+                                                        variant="text"
                                                         size="small"
                                                         aria-label={`测试 ${source.name}`}
                                                         disabled={testing !== null}
@@ -630,25 +663,22 @@ function SourceTable({
                                                     </Button>
                                                 </span>
                                             </Tooltip>
-                                            <Tooltip title="编辑">
-                                                <IconButton
-                                                    size="small"
-                                                    aria-label={`编辑 ${source.name}`}
-                                                    onClick={() => onEdit(source)}
-                                                >
-                                                    <EditOutlinedIcon fontSize="small" />
-                                                </IconButton>
-                                            </Tooltip>
-                                            <Tooltip title="删除">
-                                                <IconButton
-                                                    size="small"
-                                                    color="error"
-                                                    aria-label={`删除 ${source.name}`}
-                                                    onClick={() => onDelete(source)}
-                                                >
-                                                    <DeleteOutlineIcon fontSize="small" />
-                                                </IconButton>
-                                            </Tooltip>
+                                            <RowMenu
+                                                name={source.name}
+                                                details={
+                                                    <Typography>
+                                                        {locationSummary(source)}
+                                                    </Typography>
+                                                }
+                                                items={[
+                                                    { label: '编辑', action: () => onEdit(source) },
+                                                    {
+                                                        label: '删除',
+                                                        action: () => onDelete(source),
+                                                        danger: true,
+                                                    },
+                                                ]}
+                                            />
                                         </Stack>
                                     </TableCell>
                                 </TableRow>

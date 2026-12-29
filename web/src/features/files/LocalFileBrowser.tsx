@@ -1,6 +1,14 @@
 import ShareOutlinedIcon from '@mui/icons-material/ShareOutlined'
 import SyncOutlinedIcon from '@mui/icons-material/SyncOutlined'
-import { Alert, Box, CircularProgress, IconButton, Tooltip, Typography } from '@mui/material'
+import {
+    Button,
+    Alert,
+    Box,
+    CircularProgress,
+    IconButton,
+    Tooltip,
+    Typography,
+} from '@mui/material'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
@@ -15,6 +23,7 @@ import {
     type ShareResponse,
 } from '../../api'
 import { useToast } from '../../app/toast'
+import { Heading } from '../../app/Workspace'
 import { formatDateTime } from '../history/shared'
 import ReadOnlyFileManager from './ReadOnlyFileManager'
 import ShareDialog from './ShareDialog'
@@ -129,7 +138,7 @@ export default function LocalFileBrowser({ onChanged }: { onChanged?: () => void
         }
     }
 
-    if (jobs === null && loadError === null) {
+    if (loadError === null && (jobs === null || (jobs.length > 0 && !config))) {
         return (
             <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
                 <CircularProgress />
@@ -148,6 +157,34 @@ export default function LocalFileBrowser({ onChanged }: { onChanged?: () => void
 
     return (
         <>
+            <Heading title="本地文件">
+                <Tooltip title={path === '/' ? '共享任务根目录' : '共享当前目录'}>
+                    <span>
+                        <Button
+                            aria-label={path === '/' ? '共享任务根目录' : '共享当前目录'}
+                            disabled={jobId === ''}
+                            onClick={() => setShareTargetPath(path)}
+                            variant="outlined"
+                            startIcon={<ShareOutlinedIcon />}
+                        >
+                            共享
+                        </Button>
+                    </span>
+                </Tooltip>
+                <Tooltip title={running ? '正在触发同步…' : '立即同步'}>
+                    <span>
+                        <Button
+                            aria-label="立即同步"
+                            disabled={running || jobId === ''}
+                            onClick={() => void triggerRun()}
+                            variant="contained"
+                            startIcon={<SyncOutlinedIcon />}
+                        >
+                            立即同步
+                        </Button>
+                    </span>
+                </Tooltip>
+            </Heading>
             <ReadOnlyFileManager
                 downloadURL={entryPath => localFileDownloadURL(jobId, entryPath)}
                 load={load}
@@ -174,35 +211,7 @@ export default function LocalFileBrowser({ onChanged }: { onChanged?: () => void
                 resources={resources}
                 showManaged
                 showHidden={showHidden}
-                toolbarActions={
-                    <>
-                        {badges(path)}
-                        <Tooltip title={path === '/' ? '共享任务根目录' : '共享当前目录'}>
-                            <span>
-                                <IconButton
-                                    aria-label={path === '/' ? '共享任务根目录' : '共享当前目录'}
-                                    disabled={jobId === ''}
-                                    onClick={() => setShareTargetPath(path)}
-                                    size="small"
-                                >
-                                    <ShareOutlinedIcon fontSize="small" />
-                                </IconButton>
-                            </span>
-                        </Tooltip>
-                        <Tooltip title={running ? '正在触发同步…' : '立即同步'}>
-                            <span>
-                                <IconButton
-                                    aria-label="立即同步"
-                                    disabled={running || jobId === ''}
-                                    onClick={() => void triggerRun()}
-                                    size="small"
-                                >
-                                    <SyncOutlinedIcon fontSize="small" />
-                                </IconButton>
-                            </span>
-                        </Tooltip>
-                    </>
-                }
+                toolbarActions={<>{badges(path)}</>}
             />
             {shareTargetPath !== null && (
                 <ShareDialog

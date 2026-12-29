@@ -1,3 +1,4 @@
+import { MenuItem, TextField } from '@mui/material'
 import {
     Alert,
     Box,
@@ -27,6 +28,8 @@ import {
 } from '../api'
 import { useToast } from '../app/toast'
 import { usePageTitle } from '../app/usePageTitle'
+import { Heading } from '../app/Workspace'
+import { actionLabels } from '../features/history/shared'
 import {
     formatBytes,
     formatDateTime,
@@ -61,6 +64,7 @@ export function RunDetail({ runId, onClose }: { runId: string | undefined; onClo
     const [run, setRun] = useState<RunRecordResponse | null>(null)
     usePageTitle(run && run.id === runId ? `${run.job_name} · 运行详情` : '运行详情')
     const [items, setItems] = useState<RunItemResponse[]>([])
+    const [operation, setOperation] = useState('')
     const [itemTotal, setItemTotal] = useState(0)
     const [error, setError] = useState<string | null>(null)
     const [canceling, setCanceling] = useState(false)
@@ -70,6 +74,7 @@ export function RunDetail({ runId, onClose }: { runId: string | undefined; onClo
     const [prevRunId, setPrevRunId] = useState(runId)
     if (runId !== prevRunId) {
         setPrevRunId(runId)
+        setOperation('')
         setError(null)
         setRun(null)
     }
@@ -172,7 +177,11 @@ export function RunDetail({ runId, onClose }: { runId: string | undefined; onClo
                         <CardContent>
                             <Stack spacing={1.5}>
                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                                    <Typography variant="h5" component="h1">
+                                    <Typography
+                                        variant="h6"
+                                        component="h1"
+                                        sx={{ overflowWrap: 'anywhere', minWidth: 0, mr: 'auto' }}
+                                    >
                                         {run.job_name}
                                     </Typography>
                                     <RunRecordChip run={run} />
@@ -206,6 +215,25 @@ export function RunDetail({ runId, onClose }: { runId: string | undefined; onClo
                     {running && run.progress !== undefined && (
                         <RunProgressCard progress={run.progress} />
                     )}
+                    <Heading title={run.job_kind === 'oci' ? '镜像复制' : '文件变更'}>
+                        <TextField
+                            size="small"
+                            select
+                            value={operation}
+                            onChange={e => setOperation(e.target.value)}
+                            slotProps={{
+                                select: { displayEmpty: true },
+                                htmlInput: { 'aria-label': '筛选已加载的操作' },
+                            }}
+                        >
+                            <MenuItem value="">全部操作</MenuItem>
+                            {[...new Set(items.map(item => item.action))].map(action => (
+                                <MenuItem key={action} value={action}>
+                                    {actionLabels[action]}
+                                </MenuItem>
+                            ))}
+                        </TextField>
+                    </Heading>
                     <Card variant="outlined">
                         <CardContent>
                             <Stack spacing={1.5}>
@@ -222,18 +250,20 @@ export function RunDetail({ runId, onClose }: { runId: string | undefined; onClo
                                             : '本次运行没有变更明细。'}
                                     </Typography>
                                 ) : (
-                                    <Stack spacing={1}>
-                                        {items.map(item => (
-                                            <RunItemLine
-                                                key={item.id}
-                                                path={item.target}
-                                                action={item.action}
-                                                status={item.status}
-                                                bytes={item.bytes}
-                                                error={item.error}
-                                                detail={item.detail}
-                                            />
-                                        ))}
+                                    <Stack spacing={1.5} divider={<Divider />}>
+                                        {items
+                                            .filter(item => !operation || item.action === operation)
+                                            .map(item => (
+                                                <RunItemLine
+                                                    key={item.id}
+                                                    path={item.target}
+                                                    action={item.action}
+                                                    status={item.status}
+                                                    bytes={item.bytes}
+                                                    error={item.error}
+                                                    detail={item.detail}
+                                                />
+                                            ))}
                                     </Stack>
                                 )}
                             </Stack>
@@ -357,18 +387,30 @@ function SummaryGrid({ entries }: { entries: [string, string][] }) {
         <Box
             sx={{
                 display: 'grid',
-                gridTemplateColumns: 'max-content 1fr',
-                columnGap: 3,
-                rowGap: 0.75,
-                alignItems: 'baseline',
+                gridTemplateColumns: {
+                    xs: 'repeat(2,minmax(0,1fr))',
+                    sm: 'repeat(4,minmax(0,1fr))',
+                },
+                gap: 2,
+                pt: 2,
+                borderTop: 1,
+                borderColor: 'divider',
             }}
         >
             {entries.map(([label, value]) => (
-                <Box key={label} sx={{ display: 'contents' }}>
-                    <Typography variant="body2" color="text.secondary">
+                <Box
+                    key={label}
+                    sx={{ gridColumn: label === '文件' || label === '镜像' ? 'span 2' : 'auto' }}
+                >
+                    <Typography variant="caption" color="text.secondary">
                         {label}
                     </Typography>
-                    <Typography variant="body2">{value}</Typography>
+                    <Typography
+                        variant="body2"
+                        sx={{ mt: 0.5, overflowWrap: 'anywhere', fontWeight: 500 }}
+                    >
+                        {value}
+                    </Typography>
                 </Box>
             ))}
         </Box>

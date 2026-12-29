@@ -23,7 +23,8 @@ import { Link as RouterLink } from 'react-router-dom'
 
 import { type ImageListItemResponse, runJob } from '../../api'
 import { useToast } from '../../app/toast'
-import { formatDateTime } from '../history/shared'
+import { NameCell } from '../../app/Workspace'
+import { formatShortDateTime, formatDateTime } from '../history/shared'
 import { lastStatusChipProps } from './shared'
 
 export type ImageSortField = 'source' | 'job_name' | 'target' | 'last_sync_time' | 'result'
@@ -33,6 +34,7 @@ export type SortDirection = 'asc' | 'desc'
 const keyFor = (item: ImageListItemResponse) => `${item.job_id}\u0000${item.source}`
 
 interface ImageStatusTableProps {
+    batch: boolean
     images: ImageListItemResponse[]
     loading: boolean
     onChanged: () => void
@@ -48,6 +50,7 @@ interface ImageStatusTableProps {
 // 镜像，不改任务配置）；「添加到任务」打开预填 JobDialog。批量 move /
 // delete 不移植（R9）。
 export function ImageStatusTable({
+    batch,
     images,
     loading,
     onChanged,
@@ -141,33 +144,24 @@ export function ImageStatusTable({
                 </Stack>
             )}
             <TableContainer sx={{ flexGrow: 1, minHeight: 0, overflow: 'auto' }}>
-                <Table
-                    size="small"
-                    sx={{
-                        minWidth: 860,
-                        '& td': { py: 1.25 },
-                        '& td:nth-of-type(2)': { fontWeight: 600 },
-                        '& td:last-child,& th:last-child': {
-                            position: 'sticky',
-                            right: 0,
-                            bgcolor: 'background.paper',
-                            borderLeft: 1,
-                            borderColor: 'divider',
-                        },
-                    }}
-                >
+                <Table size="small" className={batch ? 'compact-list batch' : 'compact-list'}>
                     <TableHead>
                         <TableRow>
-                            <TableCell padding="checkbox">
-                                <Checkbox
-                                    size="small"
-                                    checked={allSelected}
-                                    indeterminate={!allSelected && selectedImages.length > 0}
-                                    onChange={event =>
-                                        setSelected(event.target.checked ? images.map(keyFor) : [])
-                                    }
-                                />
-                            </TableCell>
+                            {batch && (
+                                <TableCell padding="checkbox">
+                                    <Checkbox
+                                        size="small"
+                                        slotProps={{ input: { 'aria-label': '全选本页' } }}
+                                        checked={allSelected}
+                                        indeterminate={!allSelected && selectedImages.length > 0}
+                                        onChange={event =>
+                                            setSelected(
+                                                event.target.checked ? images.map(keyFor) : [],
+                                            )
+                                        }
+                                    />
+                                </TableCell>
+                            )}
                             <TableCell>{sortableLabel('镜像', 'source')}</TableCell>
                             <TableCell>{sortableLabel('任务', 'job_name')}</TableCell>
                             <TableCell>{sortableLabel('目标', 'target')}</TableCell>
@@ -185,25 +179,68 @@ export function ImageStatusTable({
                                     hover
                                     selected={selected.includes(keyFor(item))}
                                 >
-                                    <TableCell padding="checkbox">
-                                        <Checkbox
-                                            size="small"
-                                            checked={selected.includes(keyFor(item))}
-                                            onChange={event =>
-                                                setSelected(prev =>
-                                                    event.target.checked
-                                                        ? [...prev, keyFor(item)]
-                                                        : prev.filter(key => key !== keyFor(item)),
-                                                )
-                                            }
-                                        />
+                                    {batch && (
+                                        <TableCell padding="checkbox">
+                                            <Checkbox
+                                                size="small"
+                                                slotProps={{
+                                                    input: { 'aria-label': '选择 ' + item.source },
+                                                }}
+                                                checked={selected.includes(keyFor(item))}
+                                                onChange={event =>
+                                                    setSelected(prev =>
+                                                        event.target.checked
+                                                            ? [...prev, keyFor(item)]
+                                                            : prev.filter(
+                                                                  key => key !== keyFor(item),
+                                                              ),
+                                                    )
+                                                }
+                                            />
+                                        </TableCell>
+                                    )}
+                                    <TableCell className="name">
+                                        <NameCell image>
+                                            {item.source}
+                                            <Box
+                                                className="mobile-only"
+                                                sx={{
+                                                    fontSize: 12,
+                                                    fontWeight: 400,
+                                                    color: 'text.secondary',
+                                                    mt: 0.5,
+                                                }}
+                                            >
+                                                <Typography
+                                                    component={RouterLink}
+                                                    to="/jobs"
+                                                    variant="caption"
+                                                    sx={{ color: 'text.secondary' }}
+                                                >
+                                                    {item.job_name}
+                                                </Typography>{' '}
+                                                → {item.dst_registries.join('、')}
+                                                <Box
+                                                    className="status"
+                                                    sx={{
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        gap: 0.5,
+                                                        flexWrap: 'wrap',
+                                                    }}
+                                                >
+                                                    <Chip
+                                                        label={props.label}
+                                                        color={props.color}
+                                                        size="small"
+                                                    />
+                                                    {item.last_sync_time &&
+                                                        formatShortDateTime(item.last_sync_time)}
+                                                </Box>
+                                            </Box>
+                                        </NameCell>
                                     </TableCell>
-                                    <TableCell
-                                        sx={{ fontFamily: 'monospace', wordBreak: 'break-all' }}
-                                    >
-                                        {item.source}
-                                    </TableCell>
-                                    <TableCell>
+                                    <TableCell className="hidden-small">
                                         <Typography
                                             component={RouterLink}
                                             to="/jobs"
@@ -218,7 +255,7 @@ export function ImageStatusTable({
                                             {item.job_name}
                                         </Typography>
                                     </TableCell>
-                                    <TableCell>
+                                    <TableCell className="hidden-small">
                                         <Stack
                                             direction="row"
                                             spacing={0.5}
@@ -234,7 +271,7 @@ export function ImageStatusTable({
                                             ))}
                                         </Stack>
                                     </TableCell>
-                                    <TableCell>
+                                    <TableCell className="hidden-small">
                                         <Typography
                                             variant="body2"
                                             sx={{ color: 'text.secondary', whiteSpace: 'nowrap' }}
@@ -242,7 +279,7 @@ export function ImageStatusTable({
                                             {formatDateTime(item.last_sync_time)}
                                         </Typography>
                                     </TableCell>
-                                    <TableCell>
+                                    <TableCell className="hidden-small">
                                         <Chip
                                             label={props.label}
                                             color={props.color}

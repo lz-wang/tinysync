@@ -384,58 +384,59 @@ export function RemoteImagesPanel({ onAddToTask }: RemoteImagesPanelProps) {
 
     return (
         <Stack spacing={2}>
-            <Card variant="outlined">
-                <CardContent sx={{ py: 2, '&:last-child': { pb: 2 } }}>
-                    <Box
-                        component="form"
-                        onSubmit={event => {
-                            event.preventDefault()
-                            void handleSearch()
-                        }}
+            <Box>
+                <Box
+                    component="form"
+                    onSubmit={event => {
+                        event.preventDefault()
+                        void handleSearch()
+                    }}
+                >
+                    <Stack
+                        direction={{ xs: 'column', sm: 'row' }}
+                        spacing={1.5}
+                        sx={{ alignItems: { sm: 'flex-end' } }}
                     >
-                        <Stack
-                            direction={{ xs: 'column', sm: 'row' }}
-                            spacing={1.5}
-                            sx={{ alignItems: { sm: 'flex-end' } }}
+                        <TextField
+                            size="small"
+                            label="镜像仓库"
+                            placeholder="例如 nginx、library/nginx、docker.io/library/nginx:latest"
+                            value={query}
+                            onChange={event => setQuery(event.target.value)}
+                            fullWidth
+                        />
+                        <Button
+                            type="submit"
+                            variant="contained"
+                            startIcon={<SearchIcon />}
+                            disabled={tagsLoading}
+                            sx={{ whiteSpace: 'nowrap' }}
                         >
-                            <TextField
-                                size="small"
-                                label="镜像仓库"
-                                placeholder="例如 nginx、library/nginx、docker.io/library/nginx:latest"
-                                value={query}
-                                onChange={event => setQuery(event.target.value)}
-                                fullWidth
-                            />
-                            <Button
-                                type="submit"
-                                variant="contained"
-                                startIcon={<SearchIcon />}
-                                disabled={tagsLoading}
-                                sx={{ whiteSpace: 'nowrap' }}
-                            >
-                                查询镜像
-                            </Button>
-                        </Stack>
-                    </Box>
-                    {repo !== '' && (
-                        <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mt: 1.5 }}>
-                            <Chip size="small" variant="outlined" color="primary" label="仓库" />
-                            <Typography variant="body2" sx={{ fontFamily: 'monospace' }}>
-                                {repo}
-                            </Typography>
-                        </Stack>
-                    )}
-                    {error !== '' && (
-                        <Alert severity="error" sx={{ mt: 1.5 }}>
-                            {error}
-                        </Alert>
-                    )}
-                </CardContent>
-            </Card>
+                            查询镜像
+                        </Button>
+                    </Stack>
+                </Box>
+                {repo !== '' && (
+                    <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mt: 1.5 }}>
+                        <Chip size="small" variant="outlined" color="primary" label="仓库" />
+                        <Typography variant="body2" sx={{ fontFamily: 'monospace' }}>
+                            {repo}
+                        </Typography>
+                    </Stack>
+                )}
+                {error !== '' && (
+                    <Alert severity="error" sx={{ mt: 1.5 }}>
+                        {error}
+                    </Alert>
+                )}
+            </Box>
             <Box
                 sx={{
                     display: 'grid',
-                    gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) minmax(0, 2fr)' },
+                    gridTemplateColumns: {
+                        xs: 'minmax(0,1fr)',
+                        lg: 'minmax(300px, 1fr) minmax(0, 1.8fr)',
+                    },
                     gap: 2,
                     alignItems: 'start',
                 }}
@@ -447,7 +448,7 @@ export function RemoteImagesPanel({ onAddToTask }: RemoteImagesPanelProps) {
                             spacing={1}
                             sx={{ alignItems: 'center', justifyContent: 'space-between' }}
                         >
-                            <Typography variant="subtitle2">Tags</Typography>
+                            <Typography variant="subtitle2">镜像标签</Typography>
                             {tagsLoading && <CircularProgress size={16} />}
                         </Stack>
                         <Typography
@@ -457,12 +458,12 @@ export function RemoteImagesPanel({ onAddToTask }: RemoteImagesPanelProps) {
                         >
                             {tagsState !== null
                                 ? `已加载 ${tagsState.tags.length} 个 tag，当前筛选 ${filteredTags.length} 个${tagsCursor !== '' ? '，还有下一页' : ''}`
-                                : '输入仓库后分页查看 tags（需 Registry 可匿名访问或已配置凭据）'}
+                                : '查询前，请确认仓库允许匿名访问或已配置凭据。'}
                         </Typography>
                         <Stack direction="row" spacing={1} sx={{ mt: 1.5 }}>
                             <TextField
                                 size="small"
-                                placeholder="筛选已加载的 tag"
+                                placeholder="筛选标签"
                                 value={tagSearch}
                                 onChange={event => setTagSearch(event.target.value)}
                                 disabled={tagsState === null}
@@ -486,7 +487,18 @@ export function RemoteImagesPanel({ onAddToTask }: RemoteImagesPanelProps) {
                                 <MenuItem value="name-asc">名称升序</MenuItem>
                             </TextField>
                         </Stack>
-                        <Box sx={{ mt: 1.5, maxHeight: 420, overflow: 'auto', minHeight: 120 }}>
+                        <Box
+                            sx={{
+                                mt: 1.5,
+                                maxHeight: 420,
+                                overflow: 'auto',
+                                display: { xs: 'flex', lg: 'block' },
+                                '& .MuiListItemButton-root': {
+                                    flexShrink: 0,
+                                    width: { xs: 'auto', lg: '100%' },
+                                },
+                            }}
+                        >
                             {tagsState !== null ? (
                                 filteredTags.length > 0 ? (
                                     filteredTags.map(tag => (
@@ -541,9 +553,13 @@ export function RemoteImagesPanel({ onAddToTask }: RemoteImagesPanelProps) {
                 <Card variant="outlined">
                     <CardContent>
                         <Stack
-                            direction="row"
-                            spacing={1}
-                            sx={{ alignItems: 'center', justifyContent: 'space-between' }}
+                            direction={{ xs: 'column', sm: 'row' }}
+                            sx={{
+                                gap: 1,
+                                alignItems: { xs: 'start', sm: 'center' },
+                                justifyContent: 'space-between',
+                                '& button': { whiteSpace: 'nowrap' },
+                            }}
                         >
                             <Typography variant="subtitle2">镜像详情</Typography>
                             <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>

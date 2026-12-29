@@ -1,20 +1,12 @@
+import { useMediaQuery } from '@mui/material'
 import {
     Box,
     Button,
-    Card,
-    CardContent,
-    Chip,
     CircularProgress,
     Drawer,
     MenuItem,
     Pagination,
     Stack,
-    Table,
-    TableBody,
-    TableCell,
-    TableContainer,
-    TableHead,
-    TableRow,
     TextField,
     Typography,
 } from '@mui/material'
@@ -24,13 +16,8 @@ import type { JobKind, RunRecordResponse } from '../api'
 import { type JobResponse, listJobs, listRuns, type RunState } from '../api'
 import { useToast } from '../app/toast'
 import { usePageTitle } from '../app/usePageTitle'
-import {
-    bytesCell,
-    changesCell,
-    formatDateTime,
-    formatDuration,
-    RunRecordChip,
-} from '../features/history/shared'
+import { Heading } from '../app/Workspace'
+import { RunsTable } from '../features/history/RunsTable'
 import { RunDetail } from './RunDetailPage'
 
 // pageSize 是历史列表每页条数（与服务端上限一致的默认值）。
@@ -40,6 +27,8 @@ const pageSize = 50
 // 支持按任务类型（后端 kind 参数）过滤，分页浏览，点击行进入运行详情。
 // 变更 / 传输量按任务类型从 result_json 渲染（oci 为镜像复制摘要）。
 export default function HistoryPage() {
+    const compact = useMediaQuery('(max-width:1080px)')
+    const [filters, setFilters] = useState(false)
     const toast = useToast()
     const [runs, setRuns] = useState<RunRecordResponse[] | null>(null)
     const [total, setTotal] = useState(0)
@@ -101,63 +90,86 @@ export default function HistoryPage() {
         }
     }, [page, kindFilter, job, status, from, until, toast, invalid])
     return (
-        <Card variant="outlined">
-            <CardContent>
-                <Stack spacing={2}>
-                    <Box
-                        sx={{
-                            display: 'flex',
-                            flexWrap: 'wrap',
-                            gap: 1.5,
-                            '& .MuiTextField-root': {
-                                minWidth: 126,
-                                maxWidth: '100%',
-                                flexGrow: 1,
-                            },
-                        }}
+        <Stack spacing={2}>
+            <Heading title="执行记录">
+                {' '}
+                <Button
+                    onClick={() => {
+                        setFrom('')
+                        setUntil('')
+                        setStatus('')
+                        setJob('')
+                        setKindFilter('all')
+                        setPage(1)
+                    }}
+                >
+                    重置
+                </Button>
+            </Heading>
+            <Box
+                sx={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: 1.25,
+                    '& .MuiTextField-root': {
+                        minWidth: 0,
+                        flex: '1 0 130px',
+                        '@media(max-width:420px)': { flexBasis: '100px' },
+                    },
+                    '& input,& .MuiSelect-select': { fontSize: 14 },
+                }}
+            >
+                <TextField
+                    select
+                    label="任务"
+                    size="small"
+                    value={job || 'all'}
+                    onChange={e => {
+                        setJob(e.target.value === 'all' ? '' : e.target.value)
+                        setPage(1)
+                    }}
+                >
+                    <MenuItem value="all">全部任务</MenuItem>
+                    {jobs.map(j => (
+                        <MenuItem key={j.id} value={j.id}>
+                            {j.name}
+                        </MenuItem>
+                    ))}
+                </TextField>
+                <TextField
+                    select
+                    label="结果"
+                    size="small"
+                    value={status || 'all'}
+                    onChange={e => {
+                        setStatus(e.target.value === 'all' ? '' : (e.target.value as RunState))
+                        setPage(1)
+                    }}
+                >
+                    {Object.entries({
+                        all: '全部结果',
+                        succeeded: '成功',
+                        failed: '失败',
+                        running: '运行中',
+                        canceled: '已取消',
+                        skipped: '已跳过',
+                    }).map(([key, label]) => (
+                        <MenuItem key={key} value={key}>
+                            {label}
+                        </MenuItem>
+                    ))}
+                </TextField>
+                {compact && (
+                    <Button
+                        variant="outlined"
+                        aria-expanded={filters}
+                        onClick={() => setFilters(!filters)}
                     >
-                        <TextField
-                            select
-                            label="任务"
-                            size="small"
-                            value={job || 'all'}
-                            onChange={e => {
-                                setJob(e.target.value === 'all' ? '' : e.target.value)
-                                setPage(1)
-                            }}
-                        >
-                            <MenuItem value="all">全部任务</MenuItem>
-                            {jobs.map(j => (
-                                <MenuItem key={j.id} value={j.id}>
-                                    {j.name}
-                                </MenuItem>
-                            ))}
-                        </TextField>
-                        <TextField
-                            select
-                            label="结果"
-                            size="small"
-                            value={status || 'all'}
-                            onChange={e => {
-                                setStatus(
-                                    e.target.value === 'all' ? '' : (e.target.value as RunState),
-                                )
-                                setPage(1)
-                            }}
-                        >
-                            {Object.entries({
-                                all: '全部结果',
-                                succeeded: '成功',
-                                failed: '失败',
-                                running: '运行中',
-                                canceled: '已取消',
-                                skipped: '已跳过',
-                            }).map(([key, label]) => (
-                                <MenuItem key={key} value={key}>
-                                    {label}
-                                </MenuItem>
-                            ))}
-                        </TextField>
+                        筛选{from || until || kindFilter !== 'all' ? ' •' : ''}
+                    </Button>
+                )}
+                {(!compact || filters) && (
+                    <>
                         <TextField
                             select
                             size="small"
@@ -195,144 +207,48 @@ export default function HistoryPage() {
                                 setPage(1)
                             }}
                         />
-                        <Button
-                            onClick={() => {
-                                setFrom('')
-                                setUntil('')
-                                setStatus('')
-                                setJob('')
-                                setKindFilter('all')
-                                setPage(1)
-                            }}
-                        >
-                            重置
-                        </Button>
+                    </>
+                )}
+            </Box>
+            <Drawer anchor="right" open={!!selected} onClose={() => setSelected('')}>
+                {selected && (
+                    <Box sx={{ width: 'min(760px,100vw)', p: 2, overflowWrap: 'anywhere' }}>
+                        <RunDetail
+                            key={selected}
+                            runId={selected}
+                            onClose={() => setSelected('')}
+                        />
                     </Box>
-                    <Drawer anchor="right" open={!!selected} onClose={() => setSelected('')}>
-                        {selected && (
-                            <Box sx={{ width: 'min(760px,100vw)', p: 2, overflowWrap: 'anywhere' }}>
-                                <RunDetail
-                                    key={selected}
-                                    runId={selected}
-                                    onClose={() => setSelected('')}
-                                />
-                            </Box>
-                        )}
-                    </Drawer>
-                    {invalid ? (
-                        <Typography color="error">结束日期不能早于开始日期</Typography>
-                    ) : runs === null && error === null ? (
-                        <CircularProgress size={24} aria-label="加载中" />
-                    ) : runs !== null && runs.length === 0 ? (
-                        <Typography variant="body2" color="text.secondary">
-                            没有符合条件的执行记录。
-                        </Typography>
-                    ) : runs !== null ? (
-                        <>
-                            <RunsTable onSelect={setSelected} runs={runs} />
-                            {total > pageSize && (
-                                <Box sx={{ display: 'flex', justifyContent: 'center' }}>
-                                    <Pagination
-                                        count={Math.ceil(total / pageSize)}
-                                        page={page}
-                                        onChange={(_, value) => setPage(value)}
-                                        size="small"
-                                    />
-                                </Box>
-                            )}
-                        </>
-                    ) : (
-                        // 初始加载失败：详情已在 toast 中展示，区域保留简短失败文案。
-                        <Typography variant="body2" color="text.secondary">
-                            执行历史加载失败。
-                        </Typography>
+                )}
+            </Drawer>
+            {invalid ? (
+                <Typography color="error">结束日期不能早于开始日期</Typography>
+            ) : runs === null && error === null ? (
+                <CircularProgress size={24} aria-label="加载中" />
+            ) : runs !== null && runs.length === 0 ? (
+                <Typography variant="body2" color="text.secondary">
+                    没有符合条件的执行记录。
+                </Typography>
+            ) : runs !== null ? (
+                <>
+                    <RunsTable onSelect={setSelected} runs={runs} />
+                    {total > pageSize && (
+                        <Box sx={{ display: 'flex', justifyContent: 'center' }}>
+                            <Pagination
+                                count={Math.ceil(total / pageSize)}
+                                page={page}
+                                onChange={(_, value) => setPage(value)}
+                                size="small"
+                            />
+                        </Box>
                     )}
-                </Stack>
-            </CardContent>
-        </Card>
-    )
-}
-
-function RunsTable({
-    runs,
-    onSelect,
-}: {
-    runs: RunRecordResponse[]
-    onSelect: (id: string) => void
-}) {
-    return (
-        <TableContainer>
-            <Table
-                size="small"
-                sx={{
-                    '& td': { py: 1.25 },
-                    '& td:nth-of-type(2)': { overflowWrap: 'anywhere' },
-                    '& td:first-of-type': { fontVariantNumeric: 'tabular-nums' },
-                }}
-            >
-                <TableHead>
-                    <TableRow>
-                        <TableCell>时间</TableCell>
-                        <TableCell>任务</TableCell>
-                        <TableCell>类型</TableCell>
-                        <TableCell>触发方式</TableCell>
-                        <TableCell>状态</TableCell>
-                        <TableCell>耗时</TableCell>
-                        <TableCell>变更</TableCell>
-                        <TableCell align="right">传输量</TableCell>
-                    </TableRow>
-                </TableHead>
-                <TableBody>
-                    {runs.map(run => (
-                        <TableRow
-                            key={run.id}
-                            hover
-                            onClick={() => onSelect(run.id)}
-                            sx={{ textDecoration: 'none', color: 'inherit', cursor: 'pointer' }}
-                        >
-                            <TableCell>{formatDateTime(run.started_at)}</TableCell>
-                            <TableCell>
-                                <Button size="small" sx={{ textAlign: 'left' }}>
-                                    {run.job_name}
-                                </Button>
-                            </TableCell>
-                            <TableCell>
-                                <Chip
-                                    label={run.job_kind === 'oci' ? 'OCI' : '文件'}
-                                    color={run.job_kind === 'oci' ? 'secondary' : 'default'}
-                                    size="small"
-                                    variant="outlined"
-                                />
-                            </TableCell>
-                            <TableCell>
-                                {
-                                    {
-                                        manual: '手动',
-                                        once: '单次',
-                                        interval: '固定间隔',
-                                        cron: 'Cron',
-                                    }[run.trigger]
-                                }
-                                {run.scheduled_for !== undefined && (
-                                    <Typography
-                                        variant="caption"
-                                        color="text.secondary"
-                                        sx={{ display: 'block' }}
-                                    >
-                                        计划于 {formatDateTime(run.scheduled_for)}
-                                    </Typography>
-                                )}
-                            </TableCell>
-                            <TableCell>
-                                <RunRecordChip run={run} />
-                            </TableCell>
-                            <TableCell>{formatDuration(run.started_at, run.finished_at)}</TableCell>
-                            <TableCell>{changesCell(run)}</TableCell>
-                            <TableCell align="right">{bytesCell(run)}</TableCell>
-                        </TableRow>
-                    ))}
-                </TableBody>
-            </Table>
-        </TableContainer>
+                </>
+            ) : (
+                // 初始加载失败：详情已在 toast 中展示，区域保留简短失败文案。
+                <Typography variant="body2" color="text.secondary">
+                    执行历史加载失败。
+                </Typography>
+            )}
+        </Stack>
     )
 }

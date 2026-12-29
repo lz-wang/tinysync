@@ -27,6 +27,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 
 import { useAuth } from '../features/auth/AuthProvider'
 import { SettingsTabs } from '../pages/SettingsPage'
+import { WorkspaceTabs, workspaceStyle } from './Workspace'
 
 const expandedWidth = 240
 const collapsedWidth = 72
@@ -325,8 +326,8 @@ export default function AppShell() {
                 <Toolbar
                     sx={{
                         minHeight: '60px !important',
-                        px: current === settings ? { xs: 2, md: 4 } : undefined,
-                        maxWidth: current === settings ? 1104 : undefined,
+                        px: { xs: 2, md: 4 },
+                        maxWidth: 1104,
                         mx: 'auto',
                         width: '100%',
                     }}
@@ -340,6 +341,10 @@ export default function AppShell() {
                     </IconButton>
                     {current === settings ? (
                         <SettingsTabs />
+                    ) : location.pathname === '/sources' ||
+                      location.pathname === '/files' ||
+                      location.pathname === '/images' ? (
+                        <WorkspaceTabs path={location.pathname} />
                     ) : (
                         <>
                             <Typography variant="h6" sx={{ fontWeight: 700, flex: 1 }}>
@@ -389,12 +394,18 @@ export default function AppShell() {
             <Box component="main" sx={{ flexGrow: 1, minWidth: 0, pt: '60px', overflowX: 'clip' }}>
                 <Box
                     sx={{
-                        maxWidth: current === settings ? 1104 : 1440,
+                        maxWidth: 1104,
                         mx: 'auto',
-                        p: { xs: 2, md: current === settings ? 4 : 3 },
+                        p: { xs: 2, md: 4 },
                     }}
                 >
-                    <Outlet />
+                    {current === settings ? (
+                        <Outlet />
+                    ) : (
+                        <Box sx={workspaceStyle}>
+                            <Outlet />
+                        </Box>
+                    )}
                 </Box>
             </Box>
         </Box>

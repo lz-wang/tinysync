@@ -2,12 +2,11 @@ import AddOutlinedIcon from '@mui/icons-material/AddOutlined'
 import BoltIcon from '@mui/icons-material/Bolt'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
-import FolderOutlined from '@mui/icons-material/FolderOutlined'
-import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined'
 import MoreHoriz from '@mui/icons-material/MoreHoriz'
 import PlayArrowOutlined from '@mui/icons-material/PlayArrowOutlined'
 import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined'
 import StopCircleOutlinedIcon from '@mui/icons-material/StopCircleOutlined'
+import { Chip } from '@mui/material'
 import {
     Box,
     Button,
@@ -58,8 +57,9 @@ import {
 } from '../api'
 import { useToast } from '../app/toast'
 import { usePageTitle } from '../app/usePageTitle'
+import { Heading, NameCell } from '../app/Workspace'
 import { localFilesPath } from '../features/files/routes'
-import { formatDateTime, RunRecordChip } from '../features/history/shared'
+import { formatShortDateTime, formatDateTime, RunRecordChip } from '../features/history/shared'
 import DeleteJobDialog from '../features/jobs/DeleteJobDialog'
 import JobDialog from '../features/jobs/JobDialog'
 
@@ -354,6 +354,7 @@ function JobTable({
             </MenuItem>
         </>
     )
+    const [batch, setBatch] = useState(false)
     const [selected, setSelected] = useState<string[]>([])
     const [query, setQuery] = useState('')
     const [sourceFilter, setSourceFilter] = useState('all')
@@ -457,6 +458,19 @@ function JobTable({
     )
     return (
         <Stack spacing={2} sx={{ flex: 1, minHeight: 0 }}>
+            <Heading title="全部任务">
+                <Button
+                    onClick={() => {
+                        setBatch(!batch)
+                        setSelected([])
+                    }}
+                >
+                    {batch ? '取消选择' : '批量选择'}
+                </Button>{' '}
+                <Button variant="contained" startIcon={<AddOutlinedIcon />} onClick={onAdd}>
+                    添加任务
+                </Button>
+            </Heading>
             <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5 }}>
                 <TextField
                     sx={{ flex: compact ? 1 : undefined, minWidth: 0 }}
@@ -553,12 +567,6 @@ function JobTable({
                         )}
                     </>
                 )}
-                {!compact && <Box sx={{ flexGrow: 1 }} />}
-                {!compact && (
-                    <Button variant="contained" startIcon={<AddOutlinedIcon />} onClick={onAdd}>
-                        添加任务
-                    </Button>
-                )}
             </Box>
             <Box
                 sx={{
@@ -615,85 +623,36 @@ function JobTable({
                         borderTopRightRadius: 'inherit',
                     }}
                 >
-                    <Table
-                        size="small"
-                        sx={
-                            compact
-                                ? {
-                                      display: 'block',
-                                      '& th:first-child,& td:first-child': {
-                                          width: 40,
-                                          p: 0,
-                                          textAlign: 'center',
-                                      },
-                                      '& thead, & tbody': { display: 'block' },
-                                      '& thead tr': {
-                                          display: 'flex',
-                                          alignItems: 'center',
-                                          bgcolor: 'action.hover',
-                                      },
-                                      '& th': { border: 0 },
-                                      '& th:nth-of-type(n+3)': { display: 'none' },
-                                      '& tbody tr': {
-                                          display: 'grid',
-                                          gridTemplateColumns: '40px minmax(0,1fr) auto',
-                                          alignItems: 'center',
-                                          py: 1,
-                                          borderBottom: 1,
-                                          borderColor: 'divider',
-                                      },
-                                      '& td': { border: 0, p: 0.5, minWidth: 0 },
-                                      '& td:nth-of-type(5), & td:nth-of-type(6)': {
-                                          gridColumn: '2 / -1',
-                                      },
-                                      '& td:nth-of-type(3)': { gridColumn: 2 },
-                                      '& td:nth-of-type(4)': {
-                                          gridColumn: 3,
-                                          gridRow: 2,
-                                          textAlign: 'right',
-                                          pr: 2,
-                                      },
-                                      '& td:nth-of-type(7)': { gridColumn: 3, gridRow: 1 },
-                                      '& td[colspan]': { gridColumn: '1/-1' },
-                                  }
-                                : {
-                                      '& td': { py: 1.25, px: 1.5 },
-                                      '& td:first-of-type,& th:first-of-type': {
-                                          width: 48,
-                                          px: 0.5,
-                                          textAlign: 'center',
-                                      },
-                                      tableLayout: 'fixed',
-                                      '& th:nth-of-type(4)': { width: 92 },
-                                      '& th:last-child': { width: 142 },
-                                  }
-                        }
-                    >
+                    <Table size="small" className={batch ? 'compact-list batch' : 'compact-list'}>
                         <TableHead>
                             <TableRow>
-                                <TableCell padding="checkbox">
-                                    <Checkbox
-                                        size="small"
-                                        slotProps={{ input: { 'aria-label': '全选本页' } }}
-                                        checked={allVisible}
-                                        indeterminate={someVisible && !allVisible}
-                                        onChange={event =>
-                                            setSelected(
-                                                event.target.checked
-                                                    ? [
-                                                          ...new Set([
-                                                              ...selected,
-                                                              ...paginated.map(job => job.id),
-                                                          ]),
-                                                      ]
-                                                    : selected.filter(
-                                                          id =>
-                                                              !paginated.some(job => job.id === id),
-                                                      ),
-                                            )
-                                        }
-                                    />
-                                </TableCell>
+                                {batch && (
+                                    <TableCell padding="checkbox">
+                                        <Checkbox
+                                            size="small"
+                                            slotProps={{ input: { 'aria-label': '全选本页' } }}
+                                            checked={allVisible}
+                                            indeterminate={someVisible && !allVisible}
+                                            onChange={event =>
+                                                setSelected(
+                                                    event.target.checked
+                                                        ? [
+                                                              ...new Set([
+                                                                  ...selected,
+                                                                  ...paginated.map(job => job.id),
+                                                              ]),
+                                                          ]
+                                                        : selected.filter(
+                                                              id =>
+                                                                  !paginated.some(
+                                                                      job => job.id === id,
+                                                                  ),
+                                                          ),
+                                                )
+                                            }
+                                        />
+                                    </TableCell>
+                                )}
                                 <TableCell>{header('名称', 'name')}</TableCell>
 
                                 <TableCell>{header('同步源 → 目标', 'source')}</TableCell>
@@ -714,99 +673,121 @@ function JobTable({
                                         hover
                                         selected={selected.includes(job.id)}
                                     >
-                                        <TableCell padding="checkbox">
-                                            <Checkbox
-                                                size="small"
-                                                slotProps={{
-                                                    input: { 'aria-label': `选择 ${job.name}` },
+                                        {batch && (
+                                            <TableCell padding="checkbox">
+                                                <Checkbox
+                                                    size="small"
+                                                    slotProps={{
+                                                        input: { 'aria-label': `选择 ${job.name}` },
+                                                    }}
+                                                    checked={selected.includes(job.id)}
+                                                    onChange={event =>
+                                                        setSelected(prev =>
+                                                            event.target.checked
+                                                                ? [...prev, job.id]
+                                                                : prev.filter(id => id !== job.id),
+                                                        )
+                                                    }
+                                                />
+                                            </TableCell>
+                                        )}
+                                        <TableCell className="name">
+                                            <NameCell image={job.kind === 'oci'}>
+                                                {isFileJobConfig(job.config) ? (
+                                                    <Typography
+                                                        component={RouterLink}
+                                                        to={localFilesPath(job.id)}
+                                                        variant="body2"
+                                                        sx={{
+                                                            fontWeight: 600,
+                                                            color: 'text.primary',
+                                                            textDecoration: 'none',
+                                                            '&:hover': {
+                                                                color: 'primary.main',
+                                                            },
+                                                        }}
+                                                    >
+                                                        {job.name}
+                                                    </Typography>
+                                                ) : (
+                                                    <Typography
+                                                        component={RouterLink}
+                                                        to="/images"
+                                                        variant="body2"
+                                                        sx={{ color: 'primary.main' }}
+                                                    >
+                                                        {job.name}
+                                                    </Typography>
+                                                )}
+                                                <Typography
+                                                    sx={{ display: 'block' }}
+                                                    variant="caption"
+                                                    color="text.secondary"
+                                                >
+                                                    {isFileJobConfig(job.config)
+                                                        ? '文件 · ' +
+                                                          (job.config.mode === 'copy'
+                                                              ? '复制'
+                                                              : '镜像')
+                                                        : 'OCI 镜像'}
+                                                </Typography>
+                                            </NameCell>
+                                        </TableCell>
+                                        <TableCell className="job-route">
+                                            <span>
+                                                {isFileJobConfig(job.config)
+                                                    ? sourceName(job.config.source_id)
+                                                    : job.config.src_images.length + ' 个镜像'}
+                                            </span>
+                                            <Box
+                                                sx={{
+                                                    color: 'text.secondary',
+                                                    fontSize: 12,
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    gap: 0.5,
+                                                    minWidth: 0,
                                                 }}
-                                                checked={selected.includes(job.id)}
-                                                onChange={event =>
-                                                    setSelected(prev =>
-                                                        event.target.checked
-                                                            ? [...prev, job.id]
-                                                            : prev.filter(id => id !== job.id),
-                                                    )
-                                                }
+                                            >
+                                                <span>→</span>
+                                                <span
+                                                    className="path-end"
+                                                    title={targetSummary(job)}
+                                                >
+                                                    <bdi dir="ltr">
+                                                        {isFileJobConfig(job.config)
+                                                            ? job.config.local_root
+                                                            : targetSummary(job)}
+                                                    </bdi>
+                                                </span>
+                                            </Box>
+                                        </TableCell>
+                                        <TableCell
+                                            className={
+                                                job.enabled ? 'status hidden-small' : 'status'
+                                            }
+                                        >
+                                            <Chip
+                                                size="small"
+                                                color={job.enabled ? 'success' : 'default'}
+                                                label={job.enabled ? '已启用' : '已停用'}
                                             />
                                         </TableCell>
-                                        <TableCell sx={{ overflowWrap: 'anywhere' }}>
-                                            <Stack
-                                                direction="row"
-                                                spacing={1}
-                                                sx={{ alignItems: 'center' }}
-                                            >
-                                                {!compact &&
-                                                    (job.kind === 'oci' ? (
-                                                        <Inventory2Outlined color="primary" />
-                                                    ) : (
-                                                        <FolderOutlined color="primary" />
-                                                    ))}
-                                                <Box>
-                                                    {isFileJobConfig(job.config) ? (
-                                                        <Typography
-                                                            component={RouterLink}
-                                                            to={localFilesPath(job.id)}
-                                                            variant="body2"
-                                                            sx={{
-                                                                fontWeight: 600,
-                                                                color: 'text.primary',
-                                                                textDecoration: 'none',
-                                                                '&:hover': {
-                                                                    color: 'primary.main',
-                                                                },
-                                                            }}
-                                                        >
-                                                            {job.name}
-                                                        </Typography>
-                                                    ) : (
-                                                        <Typography
-                                                            component={RouterLink}
-                                                            to="/images"
-                                                            variant="body2"
-                                                            sx={{ color: 'primary.main' }}
-                                                        >
-                                                            {job.name}
-                                                        </Typography>
-                                                    )}
-                                                    <Typography
-                                                        sx={{ display: 'block' }}
-                                                        variant="caption"
-                                                        color="text.secondary"
-                                                    >
-                                                        {isFileJobConfig(job.config)
-                                                            ? '文件 · ' +
-                                                              (job.config.mode === 'copy'
-                                                                  ? '复制'
-                                                                  : '镜像')
-                                                            : 'OCI 镜像'}
-                                                    </Typography>
-                                                </Box>
-                                            </Stack>
-                                        </TableCell>
-                                        <TableCell sx={{ overflowWrap: 'anywhere' }}>
-                                            {isFileJobConfig(job.config)
-                                                ? sourceName(job.config.source_id)
-                                                : `${job.config.src_images.length} 个镜像`}
-                                            <Typography
-                                                sx={{ display: 'block' }}
-                                                variant="caption"
-                                                color="text.secondary"
-                                            >
-                                                →{' '}
-                                                {isFileJobConfig(job.config)
-                                                    ? job.config.local_root
-                                                    : targetSummary(job)}
-                                            </Typography>
-                                        </TableCell>
                                         <TableCell>
-                                            <Typography variant="caption" color="text.secondary">
-                                                {job.enabled ? '已启用' : '已停用'}
-                                            </Typography>
-                                        </TableCell>
-                                        <TableCell>
-                                            <Box>
+                                            <Box className="run-meta">
                                                 <LastRunTime job={job} status={state} />
+                                                <Typography
+                                                    className="mobile-only"
+                                                    variant="caption"
+                                                    color="text.secondary"
+                                                >
+                                                    {state?.next_run_at
+                                                        ? '下次 ' +
+                                                          formatShortDateTime(state.next_run_at)
+                                                        : job.schedule.type === 'manual'
+                                                          ? '手动运行'
+                                                          : '暂无计划'}
+                                                </Typography>
                                                 {running && runProgress[job.id] !== undefined && (
                                                     <RunningProgress
                                                         progress={runProgress[job.id]}
@@ -814,7 +795,7 @@ function JobTable({
                                                 )}
                                             </Box>
                                         </TableCell>
-                                        <TableCell>
+                                        <TableCell className="hidden-small">
                                             <Typography variant="body2" color="text.secondary">
                                                 {compact ? '下次运行 · ' : ''}
                                                 {formatDateTime(state?.next_run_at)}
@@ -830,7 +811,7 @@ function JobTable({
                                             >
                                                 <Button
                                                     size="small"
-                                                    variant="outlined"
+                                                    variant="text"
                                                     color={running ? 'error' : 'primary'}
                                                     startIcon={
                                                         compact ? undefined : running ? (
@@ -914,26 +895,7 @@ function JobTable({
                     }}
                 />
             </Paper>
-            {compact && (
-                <Box
-                    sx={{
-                        position: 'sticky',
-                        bottom: 0,
-                        py: 1,
-                        bgcolor: 'background.default',
-                        zIndex: 1,
-                    }}
-                >
-                    <Button
-                        variant="contained"
-                        fullWidth
-                        startIcon={<AddOutlinedIcon />}
-                        onClick={onAdd}
-                    >
-                        添加任务
-                    </Button>
-                </Box>
-            )}
+
             {compact ? (
                 <Drawer anchor="bottom" open={!!active} onClose={() => setActions(null)}>
                     <MenuList sx={{ p: 2 }}>{options}</MenuList>
@@ -1023,19 +985,6 @@ function LastRunTime({ job, status }: { job: JobResponse; status: RunStatusRespo
             </Box>
         </Tooltip>
     )
-}
-
-// formatShortDateTime 为列表保留足以辨识的本地月日与分钟，避免占用过宽列。
-function formatShortDateTime(value?: string): string {
-    if (value === undefined || value === '') {
-        return '—'
-    }
-    const date = new Date(value)
-    if (Number.isNaN(date.getTime())) {
-        return value
-    }
-    const pad = (part: number) => String(part).padStart(2, '0')
-    return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
 function runStateColor(state: RunStatusResponse['state']): string {

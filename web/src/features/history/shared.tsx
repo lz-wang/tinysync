@@ -135,6 +135,14 @@ export function itemStatusColor(status: RunItemStatus): string {
     }
 }
 
+export const actionLabels: Record<RunItemAction, string> = {
+    create: '新增',
+    update: '更新',
+    delete: '删除',
+    relinquish: '解除管理',
+    copy: '复制',
+    skip: '跳过',
+}
 // RunItemLine 是时间线式明细行：状态圆点 + 目标 + 动作 + 字节 + 错误。
 // detail 为 oci 明细的领域扩展（目标 Registry / 平台级结果），原样
 // 透传展示；file 领域明细无该字段。
@@ -155,7 +163,16 @@ export function RunItemLine({
 }) {
     const platforms = detail?.platform_results ?? []
     return (
-        <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1 }}>
+        <Box
+            sx={{
+                display: 'grid',
+                gridTemplateColumns: { xs: '10px minmax(0,1fr)', sm: '10px minmax(0,1fr) auto' },
+                gap: 1,
+                alignItems: 'center',
+                '& > :nth-child(n+3)': { gridColumn: { xs: '2', sm: 'auto' } },
+                '& > :nth-child(n+4)': { gridColumn: '2/-1' },
+            }}
+        >
             <Box
                 component="span"
                 sx={{
@@ -175,7 +192,8 @@ export function RunItemLine({
                 {path}
             </Typography>
             <Typography variant="caption" color="text.secondary">
-                {action} · {status}
+                {actionLabels[action]} ·{' '}
+                {{ succeeded: '成功', failed: '失败', skipped: '跳过', canceled: '已取消' }[status]}
                 {bytes > 0 ? ` · ${formatBytes(bytes)}` : ''}
                 {detail?.registry ? ` · ${detail.registry}` : ''}
             </Typography>
@@ -224,4 +242,17 @@ export function bytesCell(run: RunRecordResponse): string {
         return formatBytes(run.result.transferred_bytes ?? 0)
     }
     return '—'
+}
+
+// formatShortDateTime 为列表保留足以辨识的本地月日与分钟，避免占用过宽列。
+export function formatShortDateTime(value?: string): string {
+    if (value === undefined || value === '') {
+        return '—'
+    }
+    const date = new Date(value)
+    if (Number.isNaN(date.getTime())) {
+        return value
+    }
+    const pad = (part: number) => String(part).padStart(2, '0')
+    return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }

@@ -1,21 +1,11 @@
 import CheckCircleOutlineRoundedIcon from '@mui/icons-material/CheckCircleOutlineRounded'
 import ErrorOutlineRoundedIcon from '@mui/icons-material/ErrorOutlineRounded'
-import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded'
 import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined'
 import SyncRoundedIcon from '@mui/icons-material/SyncRounded'
-import {
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Chip,
-    CircularProgress,
-    Divider,
-    Stack,
-    Typography,
-} from '@mui/material'
+import { Box, Button, Card, Chip, CircularProgress, Stack, Typography } from '@mui/material'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useNavigate } from 'react-router-dom'
 import { Link as RouterLink } from 'react-router-dom'
 
 import {
@@ -29,13 +19,8 @@ import {
 } from '../api'
 import { useToast } from '../app/toast'
 import { usePageTitle } from '../app/usePageTitle'
-import {
-    bytesCell,
-    changesCell,
-    formatDateTime,
-    formatDuration,
-    RunRecordChip,
-} from '../features/history/shared'
+import { Heading } from '../app/Workspace'
+import { RunsTable } from '../features/history/RunsTable'
 import { RunProgressCard } from './RunDetailPage'
 
 // OverviewData 是概览页的数据快照：服务健康 + 任务统计 + 近期执行
@@ -46,6 +31,7 @@ interface OverviewData {
     jobs: JobResponse[]
     running: RunRecordResponse[]
     recent: RunRecordResponse[]
+    failedCount: number
     lastFailed: RunRecordResponse | null
     error: string | null
 }
@@ -54,6 +40,7 @@ interface OverviewData {
 // 最近失败 + 近期执行列表（克制版，参照 oci-sync 首页结构收敛）。
 export default function OverviewPage() {
     usePageTitle('概览')
+    const navigate = useNavigate()
     const toast = useToast()
     const healthSlot = document.getElementById('overview-health')
     const [retrying, setRetrying] = useState(false)
@@ -105,6 +92,7 @@ export default function OverviewPage() {
                 jobs: jobs.status === 'fulfilled' ? jobs.value : [],
                 running: running.status === 'fulfilled' ? running.value.runs : [],
                 recent: recent.status === 'fulfilled' ? recent.value.runs : [],
+                failedCount: failedQuery.status === 'fulfilled' ? failedQuery.value.total : 0,
                 lastFailed:
                     failedQuery.status === 'fulfilled' ? (failedQuery.value.runs[0] ?? null) : null,
                 error:
@@ -128,6 +116,7 @@ export default function OverviewPage() {
                     jobs: [],
                     running: [],
                     recent: [],
+                    failedCount: 0,
                     lastFailed: null,
                     error: '概览加载失败',
                 })
@@ -166,20 +155,26 @@ export default function OverviewPage() {
                                               : '服务异常'
                                     }
                                 />
-                                <Typography variant="caption" color="text.secondary">
+                                <Typography
+                                    variant="caption"
+                                    color="text.secondary"
+                                    sx={{ display: { xs: 'none', sm: 'block' } }}
+                                >
                                     {data.version}
                                 </Typography>
                             </Stack>,
                             healthSlot,
                         )}
-                    <Box
+                    <Heading title="任务概况">
+                        <Button onClick={() => reload.current()}>刷新</Button>
+                    </Heading>
+                    <Card
+                        variant="outlined"
                         sx={{
                             display: 'grid',
-                            gridTemplateColumns: {
-                                xs: 'repeat(2, minmax(0, 1fr))',
-                                md: 'repeat(4, minmax(0, 1fr))',
-                            },
-                            gap: { xs: 1.5, md: 2 },
+                            gridTemplateColumns: 'repeat(4,minmax(0,1fr))',
+                            py: { xs: 1.75, sm: 2.5 },
+                            '& > div+div': { borderLeft: 1, borderColor: 'divider' },
                         }}
                     >
                         <Stat icon={<LayersOutlinedIcon />} label="任务总数" color="primary.main">
@@ -197,39 +192,21 @@ export default function OverviewPage() {
                         </Stat>
                         <Stat
                             icon={<ErrorOutlineRoundedIcon />}
-                            label="最近失败"
+                            label="失败记录"
                             color={data.lastFailed ? 'error.main' : 'text.secondary'}
                         >
                             {data.lastFailed ? (
-                                <>
-                                    <Box
-                                        component={RouterLink}
-                                        to={`/history/${data.lastFailed.id}`}
-                                        sx={{
-                                            display: 'block',
-                                            color: 'error.main',
-                                            typography: 'subtitle1',
-                                            fontWeight: 600,
-                                            textDecoration: 'none',
-                                            '&:hover': { textDecoration: 'underline' },
-                                        }}
-                                    >
-                                        {data.lastFailed.job_name}
-                                    </Box>
-                                    <Typography
-                                        component="span"
-                                        variant="caption"
-                                        color="text.secondary"
-                                        sx={{ display: 'block' }}
-                                    >
-                                        {formatDateTime(data.lastFailed.started_at)}
-                                    </Typography>
-                                </>
+                                <RouterLink
+                                    style={{ color: 'inherit' }}
+                                    to={'/history/' + data.lastFailed.id}
+                                >
+                                    {data.failedCount}
+                                </RouterLink>
                             ) : (
-                                '无'
+                                0
                             )}
                         </Stat>
-                    </Box>
+                    </Card>
                     {data.jobs.length === 0 && !data.error && (
                         <Card variant="outlined" sx={{ p: 3 }}>
                             <Typography variant="h6">创建第一个任务</Typography>
@@ -253,6 +230,13 @@ export default function OverviewPage() {
                                 </Button>
                             </Stack>
                         </Card>
+                    )}
+                    {data.running.length > 0 && (
+                        <Heading title="正在同步">
+                            <Button component={RouterLink} to="/jobs">
+                                管理任务
+                            </Button>
+                        </Heading>
                     )}
                     {data.running.map(run => (
                         <Box key={run.id}>
@@ -292,92 +276,21 @@ export default function OverviewPage() {
                     )}
                     {(data.jobs.length > 0 || data.recent.length > 0) && (
                         <>
-                            {' '}
-                            <Card variant="outlined">
-                                <CardContent sx={{ p: 2.5 }}>
-                                    <Stack spacing={1.5}>
-                                        <Typography
-                                            variant="subtitle1"
-                                            sx={{
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                gap: 1,
-                                                fontWeight: 600,
-                                            }}
-                                        >
-                                            <HistoryRoundedIcon color="primary" />
-                                            近期执行
-                                        </Typography>
-                                        <Divider />
-                                        {data.recent.length === 0 ? (
-                                            <Typography
-                                                variant="body2"
-                                                color="text.secondary"
-                                                sx={{ py: 4, textAlign: 'center' }}
-                                            >
-                                                暂无执行记录。手动运行任务或等待计划触发。
-                                            </Typography>
-                                        ) : (
-                                            data.recent.map(run => (
-                                                <Stack
-                                                    key={run.id}
-                                                    component={RouterLink}
-                                                    to={`/history/${run.id}`}
-                                                    direction="row"
-                                                    spacing={1.5}
-                                                    sx={{
-                                                        alignItems: 'center',
-                                                        minWidth: 0,
-                                                        color: 'inherit',
-                                                        textDecoration: 'none',
-                                                        '&:hover': { bgcolor: 'action.hover' },
-                                                        py: 0.75,
-                                                        flexWrap: 'wrap',
-                                                        rowGap: 0.5,
-                                                    }}
-                                                    useFlexGap
-                                                >
-                                                    <RunRecordChip run={run} />
-                                                    <Typography
-                                                        variant="body2"
-                                                        sx={{
-                                                            minWidth: 0,
-                                                            overflowWrap: 'anywhere',
-                                                        }}
-                                                    >
-                                                        {run.job_name}
-                                                    </Typography>
-                                                    <Typography
-                                                        variant="caption"
-                                                        color="text.secondary"
-                                                        sx={{ whiteSpace: 'nowrap' }}
-                                                    >
-                                                        {run.job_kind === 'oci' ? 'OCI' : '文件'}
-                                                    </Typography>
-                                                    <Typography
-                                                        variant="caption"
-                                                        color="text.secondary"
-                                                    >
-                                                        {formatDuration(
-                                                            run.started_at,
-                                                            run.finished_at,
-                                                        )}{' '}
-                                                        · {changesCell(run)} · {bytesCell(run)}
-                                                    </Typography>
-                                                    <Box sx={{ flexGrow: 1 }} />
-                                                    <Typography
-                                                        variant="caption"
-                                                        color="text.secondary"
-                                                        sx={{ whiteSpace: 'nowrap' }}
-                                                    >
-                                                        {formatDateTime(run.started_at)}
-                                                    </Typography>
-                                                </Stack>
-                                            ))
-                                        )}
-                                    </Stack>
-                                </CardContent>
-                            </Card>
+                            <Heading title="近期执行">
+                                <Button component={RouterLink} to="/history">
+                                    查看全部 →
+                                </Button>
+                            </Heading>
+                            {data.recent.length === 0 ? (
+                                <Typography color="text.secondary">
+                                    暂无执行记录。手动运行任务或等待计划触发。
+                                </Typography>
+                            ) : (
+                                <RunsTable
+                                    runs={data.recent}
+                                    onSelect={id => void navigate('/history/' + id)}
+                                />
+                            )}
                         </>
                     )}
                 </>
@@ -398,11 +311,11 @@ function Stat({
     children: React.ReactNode
 }) {
     return (
-        <Card variant="outlined" sx={{ p: { xs: 1.5, sm: 2 } }}>
+        <Box sx={{ px: { xs: 1, sm: 2.5 } }}>
             <Stack direction="row" sx={{ alignItems: 'center', gap: 1, mb: 0.5 }}>
                 <Box
                     sx={{
-                        display: 'grid',
+                        display: { xs: 'none', sm: 'grid' },
                         placeItems: 'center',
                         color,
                         bgcolor: theme => theme.alpha(theme.palette.text.primary, 0.05),
@@ -413,7 +326,7 @@ function Stat({
                 >
                     {icon}
                 </Box>
-                <Typography variant="body2" color="text.secondary">
+                <Typography sx={{ fontSize: { xs: 12, sm: 14 } }} color="text.secondary">
                     {label}
                 </Typography>
             </Stack>
@@ -422,12 +335,14 @@ function Stat({
                 variant="h5"
                 sx={{
                     fontWeight: 600,
+                    fontSize: { xs: 20, sm: 25 },
+                    color,
                     overflowWrap: 'anywhere',
                     fontVariantNumeric: 'tabular-nums',
                 }}
             >
                 {children}
             </Typography>
-        </Card>
+        </Box>
     )
 }

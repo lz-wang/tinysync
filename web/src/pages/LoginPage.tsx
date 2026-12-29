@@ -1,15 +1,20 @@
 import SyncRoundedIcon from '@mui/icons-material/SyncRounded'
+import VisibilityOff from '@mui/icons-material/VisibilityOffOutlined'
+import Visibility from '@mui/icons-material/VisibilityOutlined'
+import { IconButton } from '@mui/material'
 import { Alert, Box, Button, Card, CardContent, TextField, Typography } from '@mui/material'
 import { type FormEvent, useCallback, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 
 import { usePageTitle } from '../app/usePageTitle'
 import { useAuth } from '../features/auth/AuthProvider'
+import { SettingIcon } from '../features/settings/SettingsList'
 
 // LoginPage 是唯一登录入口：只有密码（单一 Local Admin，无注册 /
 // 忘记密码入口）；忘记密码由 operator 在服务器执行
 // `tinysync auth set-password`。
 export default function LoginPage() {
+    const [visible, setVisible] = useState(false)
     usePageTitle('登录')
     const auth = useAuth()
     const [password, setPassword] = useState('')
@@ -59,27 +64,18 @@ export default function LoginPage() {
                 px: 2,
             }}
         >
-            <Card variant="outlined" sx={{ width: '100%', maxWidth: 416 }}>
+            <Card variant="outlined" sx={{ width: '100%', maxWidth: 416, borderRadius: '14px' }}>
                 <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
-                    <Box
-                        sx={{
-                            display: 'grid',
-                            placeItems: 'center',
-                            width: 52,
-                            height: 52,
-                            borderRadius: '50%',
-                            bgcolor: 'primary.main',
-                            color: 'primary.contrastText',
-                            mb: 2,
-                        }}
-                    >
-                        <SyncRoundedIcon fontSize="large" />
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3 }}>
+                        <SettingIcon>
+                            <SyncRoundedIcon />
+                        </SettingIcon>
+                        <Typography variant="h5" component="h1" sx={{ fontWeight: 650 }}>
+                            TinySync
+                        </Typography>
                     </Box>
-                    <Typography variant="h5" component="h1" sx={{ fontWeight: 700 }} gutterBottom>
-                        TinySync
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-                        请输入管理员密码登录。
+                    <Typography variant="h6" sx={{ mb: 2 }}>
+                        管理员登录
                     </Typography>
                     {auth.sessionExpired && (
                         <Alert
@@ -94,7 +90,19 @@ export default function LoginPage() {
                         <TextField
                             fullWidth
                             required
-                            type="password"
+                            type={visible ? 'text' : 'password'}
+                            slotProps={{
+                                input: {
+                                    endAdornment: (
+                                        <IconButton
+                                            aria-label={visible ? '隐藏密码' : '显示密码'}
+                                            onClick={() => setVisible(!visible)}
+                                        >
+                                            {visible ? <VisibilityOff /> : <Visibility />}
+                                        </IconButton>
+                                    ),
+                                },
+                            }}
                             label="密码"
                             autoComplete="current-password"
                             value={password}
@@ -118,17 +126,21 @@ export default function LoginPage() {
                             {submitting ? '登录中…' : '登录'}
                         </Button>
                     </Box>
-                    <Typography
-                        variant="caption"
-                        color="text.secondary"
-                        sx={{ display: 'block', mt: 3 }}
+                    <Box
+                        component="details"
+                        sx={{
+                            mt: 2.5,
+                            fontSize: 13,
+                            color: 'text.secondary',
+                            '& summary': { cursor: 'pointer', color: 'primary.main', mb: 1 },
+                        }}
                     >
-                        忘记密码？在服务器上执行
+                        <summary>忘记密码？</summary>在服务器上执行
                         <Box component="code" sx={{ mx: 0.5 }}>
                             tinysync auth set-password
                         </Box>
                         重置（会立即失效全部会话）。
-                    </Typography>
+                    </Box>
                 </CardContent>
             </Card>
         </Box>

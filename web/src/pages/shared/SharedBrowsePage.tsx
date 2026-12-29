@@ -1,5 +1,8 @@
+import ChevronRight from '@mui/icons-material/ChevronRightRounded'
+import Download from '@mui/icons-material/DownloadOutlined'
 import FolderOutlinedIcon from '@mui/icons-material/FolderOutlined'
-import InsertDriveFileOutlinedIcon from '@mui/icons-material/InsertDriveFileOutlined'
+import ShareOutlined from '@mui/icons-material/ShareOutlined'
+import { IconButton } from '@mui/material'
 import {
     Alert,
     Box,
@@ -26,6 +29,8 @@ import {
     sharedFileURL,
 } from '../../api'
 import { usePageTitle } from '../../app/usePageTitle'
+import { Heading, workspaceStyle, NameCell } from '../../app/Workspace'
+import EntryIcon from '../../features/files/EntryIcon'
 import { formatBytes } from '../../features/history/shared'
 
 // SharedBrowsePage 是公开的无边距文件浏览器。目录层级直接映射到 URL。
@@ -100,24 +105,48 @@ export default function SharedBrowsePage() {
     return (
         <Box
             sx={{
-                height: '100dvh',
+                ...workspaceStyle,
+                maxWidth: 1104,
+                mx: 'auto',
+                p: { xs: 2, md: 4 },
+                minHeight: '100dvh',
+                overflowWrap: 'anywhere',
                 display: 'flex',
                 flexDirection: 'column',
                 bgcolor: 'background.default',
             }}
         >
+            <Stack
+                direction="row"
+                sx={{
+                    gap: 1.5,
+                    alignItems: 'center',
+                    mb: 3,
+                    pb: 2,
+                    borderBottom: 1,
+                    borderColor: 'divider',
+                }}
+            >
+                <ShareOutlined color="primary" />
+                <Typography variant="h6">TinySync</Typography>
+            </Stack>
+            <Heading title={slug}>
+                <Typography variant="body2" color="text.secondary">
+                    公开共享目录
+                </Typography>
+            </Heading>
             <Breadcrumbs
                 aria-label="当前位置"
                 separator="›"
                 sx={{
                     flexShrink: 0,
-                    px: 2,
+                    px: 0,
                     py: 1.5,
                     '& .MuiLink-root, & .MuiTypography-root': { fontSize: '1rem' },
                 }}
             >
                 <Link component="button" underline="hover" onClick={() => navigateTo('/')}>
-                    /
+                    根目录
                 </Link>
                 {pathParts.map((part, index) => {
                     const crumbPath = `/${pathParts.slice(0, index + 1).join('/')}`
@@ -135,25 +164,22 @@ export default function SharedBrowsePage() {
                 })}
             </Breadcrumbs>
             {error !== null && <Alert severity="error">加载目录失败：{error}</Alert>}
-            <TableContainer sx={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
-                <Table
-                    size="medium"
-                    aria-label="共享文件列表"
-                    stickyHeader
-                    sx={{
-                        '& .MuiTableCell-root': { borderBottom: 0 },
-                        '& .MuiTableHead-root .MuiTableCell-root': {
-                            borderBottom: 1,
-                            borderColor: 'divider',
-                        },
-                    }}
-                >
+            <TableContainer
+                sx={{
+                    bgcolor: 'background.paper',
+                    border: 1,
+                    borderColor: 'divider',
+                    borderRadius: '14px',
+                }}
+            >
+                <Table size="small" className="compact-list" aria-label="共享文件列表">
                     <TableHead>
                         <TableRow>
                             <TableCell>名称</TableCell>
                             <TableCell sx={{ width: 100 }}>类型</TableCell>
                             <TableCell sx={{ width: 120 }}>大小</TableCell>
                             <TableCell sx={{ width: 190 }}>修改时间</TableCell>
+                            <TableCell align="right">操作</TableCell>
                         </TableRow>
                     </TableHead>
                     <TableBody>
@@ -176,6 +202,7 @@ export default function SharedBrowsePage() {
                                 <TableCell>文件夹</TableCell>
                                 <TableCell>-</TableCell>
                                 <TableCell>-</TableCell>
+                                <TableCell />
                             </TableRow>
                         )}
                         {sortedEntries.map(entry => {
@@ -183,64 +210,88 @@ export default function SharedBrowsePage() {
                             const file = entry.kind === 'file'
                             return (
                                 <TableRow hover key={entry.path}>
-                                    <TableCell>
-                                        {directory ? (
-                                            <Link
-                                                component="button"
-                                                color="primary"
-                                                underline="none"
-                                                onClick={() => navigateTo(entry.path)}
-                                                sx={{
-                                                    display: 'flex',
-                                                    alignItems: 'center',
-                                                    gap: 1,
-                                                }}
-                                            >
-                                                <FolderOutlinedIcon
-                                                    color="primary"
-                                                    fontSize="small"
+                                    <TableCell className="name">
+                                        <NameCell
+                                            icon={
+                                                <EntryIcon
+                                                    name={entry.name}
+                                                    directory={directory}
                                                 />
-                                                <Typography noWrap title={entry.path}>
+                                            }
+                                        >
+                                            {directory ? (
+                                                <Link
+                                                    component="button"
+                                                    underline="hover"
+                                                    color="inherit"
+                                                    onClick={() => navigateTo(entry.path)}
+                                                    sx={{
+                                                        overflowWrap: 'anywhere',
+                                                        textAlign: 'left',
+                                                    }}
+                                                >
                                                     {entry.name}
-                                                </Typography>
-                                            </Link>
-                                        ) : file ? (
-                                            <Link
-                                                href={sharedFileURL(slug, entry.path)}
-                                                color="inherit"
-                                                underline="none"
-                                                sx={{
-                                                    display: 'flex',
-                                                    alignItems: 'center',
-                                                    gap: 1,
-                                                    width: 'fit-content',
-                                                }}
+                                                </Link>
+                                            ) : file ? (
+                                                <Link
+                                                    href={sharedFileURL(slug, entry.path)}
+                                                    underline="hover"
+                                                    color="inherit"
+                                                >
+                                                    {entry.name}
+                                                </Link>
+                                            ) : (
+                                                entry.name
+                                            )}
+                                            <Typography
+                                                className="mobile-only"
+                                                component="div"
+                                                variant="caption"
+                                                color="text.secondary"
                                             >
-                                                <InsertDriveFileOutlinedIcon
-                                                    color="action"
-                                                    fontSize="small"
-                                                />
-                                                <Typography noWrap title={entry.path}>
-                                                    {entry.name}
-                                                </Typography>
-                                            </Link>
-                                        ) : (
-                                            <Typography noWrap>{entry.name}</Typography>
-                                        )}
+                                                {file
+                                                    ? formatBytes(entry.size) +
+                                                      ' · ' +
+                                                      formatSharedModifiedAt(entry.modified_at)
+                                                    : directory
+                                                      ? '文件夹'
+                                                      : '其他'}
+                                            </Typography>
+                                        </NameCell>
                                     </TableCell>
-                                    <TableCell>
+                                    <TableCell className="hidden-small">
                                         {directory ? '文件夹' : file ? '文件' : '其他'}
                                     </TableCell>
-                                    <TableCell>{file ? formatBytes(entry.size) : '-'}</TableCell>
-                                    <TableCell>
+                                    <TableCell className="hidden-small">
+                                        {file ? formatBytes(entry.size) : '-'}
+                                    </TableCell>
+                                    <TableCell className="hidden-small">
                                         {file ? formatSharedModifiedAt(entry.modified_at) : '-'}
+                                    </TableCell>
+                                    <TableCell align="right">
+                                        {directory ? (
+                                            <IconButton
+                                                aria-label={'打开 ' + entry.name}
+                                                onClick={() => navigateTo(entry.path)}
+                                            >
+                                                <ChevronRight />
+                                            </IconButton>
+                                        ) : file ? (
+                                            <IconButton
+                                                aria-label={'下载 ' + entry.name}
+                                                color="primary"
+                                                href={sharedFileURL(slug, entry.path)}
+                                            >
+                                                <Download />
+                                            </IconButton>
+                                        ) : null}
                                     </TableCell>
                                 </TableRow>
                             )
                         })}
                         {entries.length === 0 && !loading && error === null && (
                             <TableRow>
-                                <TableCell align="center" colSpan={4} sx={{ py: 5 }}>
+                                <TableCell align="center" colSpan={5} sx={{ py: 5 }}>
                                     <Typography color="text.secondary">目录为空</Typography>
                                 </TableCell>
                             </TableRow>

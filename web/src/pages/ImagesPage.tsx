@@ -1,25 +1,25 @@
 import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined'
 import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined'
+import { Button } from '@mui/material'
 import {
-    Box,
     Card,
     IconButton,
     InputAdornment,
     MenuItem,
     Paper,
     Stack,
-    Tab,
     TablePagination,
-    Tabs,
     TextField,
     Tooltip,
     Typography,
 } from '@mui/material'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 
 import { type ImageListItemResponse, type JobResponse, listImages, type OciPlatform } from '../api'
 import { useToast } from '../app/toast'
 import { usePageTitle } from '../app/usePageTitle'
+import { Heading, SortMenu } from '../app/Workspace'
 import {
     type ImageSortField,
     ImageStatusTable,
@@ -34,7 +34,9 @@ import JobDialog from '../features/jobs/JobDialog'
 export default function ImagesPage() {
     usePageTitle('镜像管理')
     const toast = useToast()
-    const [tab, setTab] = useState<'status' | 'remote'>('status')
+    const [params] = useSearchParams()
+    const tab = params.get('tab') === 'remote' ? 'remote' : 'status'
+    const [batch, setBatch] = useState(false)
     const [images, setImages] = useState<ImageListItemResponse[]>([])
     const [loading, setLoading] = useState(true)
     const [search, setSearch] = useState('')
@@ -172,17 +174,42 @@ export default function ImagesPage() {
 
     return (
         <Stack spacing={2}>
-            <Tabs value={tab} onChange={(_, value: 'status' | 'remote') => setTab(value)}>
-                <Tab value="status" label="同步状态" />
-                <Tab value="remote" label="远程镜像" />
-            </Tabs>
             {tab === 'status' ? (
                 <Stack spacing={2}>
-                    <Stack
-                        direction={{ xs: 'column', md: 'row' }}
-                        spacing={1}
-                        sx={{ alignItems: { md: 'center' } }}
-                    >
+                    <Heading title="镜像同步">
+                        <Button
+                            onClick={() => {
+                                setBatch(!batch)
+                            }}
+                        >
+                            {batch ? '取消选择' : '批量选择'}
+                        </Button>{' '}
+                        <Tooltip title="刷新">
+                            <span>
+                                <IconButton
+                                    onClick={() => void reload()}
+                                    disabled={loading}
+                                    sx={{ border: 1, borderColor: 'divider' }}
+                                    aria-label="刷新镜像列表"
+                                >
+                                    <RefreshOutlinedIcon fontSize="small" />
+                                </IconButton>
+                            </span>
+                        </Tooltip>
+                        <SortMenu<ImageSortField>
+                            labels={{
+                                source: '镜像',
+                                job_name: '任务',
+                                target: '目标',
+                                last_sync_time: '最后同步',
+                                result: '结果',
+                            }}
+                            current={sortField}
+                            direction={sortDirection}
+                            onSort={handleSort}
+                        />
+                    </Heading>
+                    <Stack className="filters">
                         <TextField
                             size="small"
                             placeholder="搜索镜像 / 任务 / 目标 Registry"
@@ -264,22 +291,11 @@ export default function ImagesPage() {
                                 </MenuItem>
                             ))}
                         </TextField>
-                        <Box sx={{ flexGrow: 1 }} />
-                        <Tooltip title="刷新">
-                            <span>
-                                <IconButton
-                                    onClick={() => void reload()}
-                                    disabled={loading}
-                                    sx={{ border: 1, borderColor: 'divider' }}
-                                    aria-label="刷新镜像列表"
-                                >
-                                    <RefreshOutlinedIcon fontSize="small" />
-                                </IconButton>
-                            </span>
-                        </Tooltip>
                     </Stack>
                     <Paper variant="outlined" sx={{ display: 'flex', flexDirection: 'column' }}>
                         <ImageStatusTable
+                            key={String(batch)}
+                            batch={batch}
                             images={paged}
                             loading={loading}
                             onChanged={() => void reload()}
@@ -304,7 +320,10 @@ export default function ImagesPage() {
                     </Paper>
                 </Stack>
             ) : (
-                <RemoteImagesPanel onAddToTask={openRemoteAddToTask} />
+                <Stack spacing={2}>
+                    <Heading title="查询远程镜像" />
+                    <RemoteImagesPanel onAddToTask={openRemoteAddToTask} />
+                </Stack>
             )}
             <JobDialog
                 open={dialogOpen}

@@ -1,8 +1,6 @@
 import ArrowUpwardOutlinedIcon from '@mui/icons-material/ArrowUpwardOutlined'
 import ContentCopyOutlined from '@mui/icons-material/ContentCopyOutlined'
 import DownloadOutlinedIcon from '@mui/icons-material/DownloadOutlined'
-import FolderOutlinedIcon from '@mui/icons-material/FolderOutlined'
-import InsertDriveFileOutlinedIcon from '@mui/icons-material/InsertDriveFileOutlined'
 import MoreHoriz from '@mui/icons-material/MoreHoriz'
 import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined'
 import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined'
@@ -31,12 +29,14 @@ import {
     Typography,
     useMediaQuery,
 } from '@mui/material'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { FileEntry } from '../../api'
 import { copyText } from '../../app/clipboard'
 import { useToast } from '../../app/toast'
-import { formatBytes, formatDateTime } from '../history/shared'
+import { NameCell } from '../../app/Workspace'
+import { formatShortDateTime, formatBytes, formatDateTime } from '../history/shared'
+import EntryIcon from './EntryIcon'
 
 export interface FileManagerResource {
     id: string
@@ -80,7 +80,7 @@ export default function ReadOnlyFileManager({
     showManaged?: boolean
 }) {
     const toast = useToast()
-    const compact = useMediaQuery('(max-width: 900px)')
+    const compact = useMediaQuery('(max-width: 1120px)')
     const [more, setMore] = useState<string | null>(null)
     const [entries, setEntries] = useState<FileEntry[]>([])
     const [nextCursor, setNextCursor] = useState('')
@@ -93,18 +93,25 @@ export default function ReadOnlyFileManager({
         direction: 'asc',
     })
 
+    const generation = useRef(0)
+    const invalidate = useCallback(() => {
+        generation.current++
+    }, [])
     const fetchPage = useCallback(
         async (cursor?: string) => {
             if (resourceId === '') return
+            const request = ++generation.current
             setLoading(true)
             setLoadFailed(false)
             try {
                 const page = await load(path, cursor)
+                if (request !== generation.current) return
                 setEntries(previous =>
                     cursor === undefined ? page.entries : [...previous, ...page.entries],
                 )
                 setNextCursor(page.nextCursor)
             } catch (loadError) {
+                if (request !== generation.current) return
                 // 目录加载失败不清空已展示的表格；错误详情经 toast 提示。
                 setLoadFailed(true)
                 toast.error(
@@ -113,27 +120,28 @@ export default function ReadOnlyFileManager({
                     }`,
                 )
             } finally {
-                setLoading(false)
+                if (request === generation.current) setLoading(false)
             }
         },
         [load, path, resourceId, toast],
     )
 
-    // 目录 / 资源变化时先清空旧条目（渲染期对齐，fetchPage 身份即查询
-    // 依赖），effect 只负责拉取。
-    const [prevFetchPage, setPrevFetchPage] = useState(() => fetchPage)
-    if (fetchPage !== prevFetchPage) {
-        setPrevFetchPage(fetchPage)
+    // 只用资源和目录标识查询，避免将加载函数误作 React 状态更新器执行。
+    const queryKey = JSON.stringify([resourceId, path, showHidden])
+    const [previousKey, setPreviousKey] = useState(queryKey)
+    if (queryKey !== previousKey) {
+        setPreviousKey(queryKey)
         setEntries([])
         setNextCursor('')
+        setMore(null)
     }
-
     useEffect(() => {
         const run = async () => {
             await fetchPage()
         }
         void run()
-    }, [fetchPage])
+        return () => invalidate()
+    }, [fetchPage, invalidate])
 
     const openDirectory = (nextPath: string) => onPathChange(nextPath)
     const selectedEntry = entries.find(entry => entry.path === more)
@@ -186,23 +194,18 @@ export default function ReadOnlyFileManager({
     }
 
     return (
-        <Paper
-            variant="outlined"
-            sx={{
-                // 管理器固定在主视口内；页面仍保留一点底部留白，长目录
-                // 只在表格区域滚动，位置栏和工具栏始终可见。
-                height: 'calc(100dvh - 192px)',
-                minHeight: 360,
-                display: 'flex',
-                flexDirection: 'column',
-                overflow: 'hidden',
-            }}
-        >
+        <Stack spacing={2}>
             <Stack
                 component="nav"
                 aria-label="文件位置"
-                direction={{ xs: 'column', md: 'row' }}
-                sx={{ gap: 1, alignItems: { xs: 'stretch', md: 'center' }, px: 2, py: 1.5 }}
+                direction="row"
+                sx={{
+                    gap: 1,
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    '& .MuiBreadcrumbs-root': { fontSize: 14 },
+                    '& .MuiTextField-root': { maxWidth: '100%' },
+                }}
             >
                 <TextField
                     select
@@ -210,7 +213,7 @@ export default function ReadOnlyFileManager({
                     label={resourceLabel}
                     value={resourceId}
                     onChange={event => onResourceChange(event.target.value)}
-                    sx={{ minWidth: { xs: '100%', md: 280 } }}
+                    sx={{ minWidth: { xs: '100%', md: 190 } }}
                 >
                     {resources.map(resource => (
                         <MenuItem key={resource.id} value={resource.id}>
@@ -218,14 +221,16 @@ export default function ReadOnlyFileManager({
                         </MenuItem>
                     ))}
                 </TextField>
-                <Button
-                    size="small"
-                    startIcon={<ArrowUpwardOutlinedIcon />}
-                    disabled={pathParts.length === 0}
-                    onClick={() => openDirectory(parentPath)}
-                >
-                    上一级
-                </Button>
+                {pathParts.length > 0 && (
+                    <Button
+                        size="small"
+                        startIcon={<ArrowUpwardOutlinedIcon />}
+                        disabled={pathParts.length === 0}
+                        onClick={() => openDirectory(parentPath)}
+                    >
+                        上一级
+                    </Button>
+                )}
                 <Breadcrumbs
                     aria-label="当前位置"
                     separator="›"
@@ -304,7 +309,15 @@ export default function ReadOnlyFileManager({
                     {toolbarActions}
                 </Stack>
             </Stack>
-            <TableContainer sx={{ flex: 1, overflowY: 'auto' }}>
+            <TableContainer
+                component={Paper}
+                variant="outlined"
+                sx={{
+                    maxHeight: 'max(300px, calc(100dvh - 255px))',
+                    minHeight: 80,
+                    overflowY: 'auto',
+                }}
+            >
                 <Table
                     size="small"
                     aria-label="文件列表"
@@ -317,15 +330,7 @@ export default function ReadOnlyFileManager({
                                   '& td': { px: 1 },
                                   '& button': { maxWidth: '100%' },
                               }
-                            : {
-                                  '& td': { py: 1 },
-                                  '@media (hover:hover)': {
-                                      '& tr:not(:hover):not(:focus-within) .file-actions': {
-                                          opacity: 0,
-                                      },
-                                      '& .file-actions': { transition: 'opacity 140ms' },
-                                  },
-                              }
+                            : { '& td': { py: 1.5 }, tableLayout: 'fixed' }
                     }
                 >
                     <TableHead>
@@ -334,10 +339,10 @@ export default function ReadOnlyFileManager({
                             <TableCell sx={{ width: 100 }}>
                                 {sortableHeader('类型', 'kind')}
                             </TableCell>
-                            <TableCell sx={{ width: 120 }}>
+                            <TableCell sx={{ width: 95 }}>
                                 {sortableHeader('大小', 'size')}
                             </TableCell>
-                            <TableCell sx={{ width: 190 }}>
+                            <TableCell sx={{ width: 155 }}>
                                 {sortableHeader('修改时间', 'modifiedAt')}
                             </TableCell>
                             {showManaged && (
@@ -345,7 +350,7 @@ export default function ReadOnlyFileManager({
                                     {sortableHeader('状态', 'managed')}
                                 </TableCell>
                             )}
-                            <TableCell align="center" sx={{ width: 130 }}>
+                            <TableCell align="center" sx={{ width: 108 }}>
                                 操作
                             </TableCell>
                         </TableRow>
@@ -357,52 +362,56 @@ export default function ReadOnlyFileManager({
                             return (
                                 <TableRow hover key={entry.path}>
                                     <TableCell>
-                                        {directory ? (
-                                            <Button
-                                                color="inherit"
-                                                startIcon={<FolderOutlinedIcon color="warning" />}
-                                                onClick={() => openDirectory(entry.path)}
-                                                sx={{
-                                                    justifyContent: 'flex-start',
-                                                    textTransform: 'none',
-                                                }}
-                                            >
-                                                <Typography noWrap title={entry.path}>
-                                                    {entry.name}
-                                                </Typography>
-                                            </Button>
-                                        ) : (
-                                            <Stack
-                                                direction="row"
-                                                spacing={1}
-                                                sx={{ alignItems: 'center' }}
-                                            >
-                                                <InsertDriveFileOutlinedIcon
-                                                    color="action"
-                                                    fontSize="small"
+                                        <NameCell
+                                            icon={
+                                                <EntryIcon
+                                                    directory={directory}
+                                                    name={entry.name}
                                                 />
-                                                <Typography noWrap title={entry.path}>
+                                            }
+                                        >
+                                            {directory ? (
+                                                <Link
+                                                    component="button"
+                                                    underline="hover"
+                                                    color="inherit"
+                                                    onClick={() => openDirectory(entry.path)}
+                                                    sx={{
+                                                        textAlign: 'left',
+                                                        overflowWrap: 'anywhere',
+                                                        maxWidth: '100%',
+                                                        fontWeight: 600,
+                                                        fontSize: 14,
+                                                    }}
+                                                >
+                                                    {entry.name}
+                                                </Link>
+                                            ) : (
+                                                <Typography variant="body2" title={entry.path}>
                                                     {entry.name}
                                                 </Typography>
-                                            </Stack>
-                                        )}
-                                        {renderBadge?.(entry)}
-                                        {compact && (
-                                            <Typography variant="caption" color="text.secondary">
-                                                {file
-                                                    ? formatBytes(entry.size)
-                                                    : directory
-                                                      ? '文件夹'
-                                                      : entry.kind}{' '}
-                                                ·{' '}
-                                                {formatDateTime(
-                                                    entry.modified_at ?? undefined,
-                                                    '—',
-                                                )}{' '}
-                                                {showManaged &&
-                                                    (entry.managed ? '受管理' : '未管理')}
-                                            </Typography>
-                                        )}
+                                            )}
+                                            {renderBadge?.(entry)}
+                                            {compact && (
+                                                <Typography
+                                                    variant="caption"
+                                                    sx={{ display: 'block' }}
+                                                    color="text.secondary"
+                                                >
+                                                    {file
+                                                        ? formatBytes(entry.size)
+                                                        : directory
+                                                          ? '文件夹'
+                                                          : entry.kind}{' '}
+                                                    {entry.modified_at
+                                                        ? ' · ' +
+                                                          formatShortDateTime(entry.modified_at)
+                                                        : ''}
+                                                    {showManaged &&
+                                                        (entry.managed ? ' · 受管理' : ' · 未管理')}
+                                                </Typography>
+                                            )}
+                                        </NameCell>
                                     </TableCell>
                                     <TableCell>
                                         {directory
@@ -423,7 +432,7 @@ export default function ReadOnlyFileManager({
                                         <TableCell>
                                             {entry.managed === true ? (
                                                 <Chip
-                                                    color="primary"
+                                                    color="success"
                                                     label="受管理"
                                                     size="small"
                                                     variant="outlined"
@@ -510,6 +519,6 @@ export default function ReadOnlyFileManager({
                     </Box>
                 )}
             </Drawer>
-        </Paper>
+        </Stack>
     )
 }
