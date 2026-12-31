@@ -312,6 +312,8 @@ jobs:
       contents: write
     name: Publish GitHub Release and WebDAV mirror
     needs: [prepare, test, integration, hardening, package, smoke]
+    outputs:
+      webdav: ${{ steps.webdav.outcome }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout workflow tools
@@ -343,6 +345,7 @@ jobs:
       # build 中途失败留下"半发行版本"目录；镜像失败不阻断发布
       # （GitHub Release 始终是权威分发渠道）。
       - name: Mirror release to WebDAV
+        id: webdav
         continue-on-error: true
         shell: bash
         env:
@@ -356,11 +359,13 @@ jobs:
             dist/tinysync_"${VERSION}"_{linux,darwin}_{amd64,arm64}.tar.gz{,.sha256} \
             dist/tinysync_"${VERSION}"_windows_{amd64,arm64}.zip{,.sha256} dist/checksums.txt
 
-  # 从 GitHub Release 读取四份 .sha256，生成并推送 Formula。
+  # 从 GitHub Release 下载四个安装包，核对打包阶段记录的摘要。
   # 仅处理最新发行版，防止补跑旧标签时回退配方。
   homebrew:
     name: Publish Homebrew Formula
-    needs: [prepare, publish]
+    needs: [prepare, package, publish]
+    outputs:
+      stale: ${{ steps.release.outputs.publish == 'false' || steps.sha.outputs.stale == 'true' || steps.formula.outputs.stale == 'true' }}
     runs-on: ubuntu-latest
     concurrency:
       group: homebrew-tap
@@ -376,6 +381,10 @@ jobs:
           set -euo pipefail
 
           latest="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq '.tag_name')"
+          if [[ ! "$latest" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Cannot determine the latest release." >&2
+            exit 1
+          fi
           if [[ "${latest}" != "${TAG}" ]]; then
             echo "Skip stale release: ${TAG}; latest is ${latest}."
             echo "publish=false" >> "${GITHUB_OUTPUT}"
@@ -395,31 +404,44 @@ jobs:
 
       # darwin / linux 四个安装目标进 Formula；windows 发行档不进
       # Homebrew（brew 不分发 Windows 包）。
-      - name: Read release checksums
+      - name: Check Formula version and verify release downloads
         if: steps.release.outputs.publish == 'true'
         id: sha
         env:
           TAG: ${{ needs.prepare.outputs.tag }}
           VERSION: ${{ needs.prepare.outputs.version }}
+          MANIFEST: ${{ needs.package.outputs.manifest }}
         shell: bash
         run: |
           set -euo pipefail
 
-          base="https://github.com/lz-wang/tinysync/releases/download/${TAG}"
-          for target in darwin_amd64 darwin_arm64 linux_amd64 linux_arm64; do
-            file="tinysync_${VERSION}_${target}.tar.gz.sha256"
-            sha="$(curl -fsSL "${base}/${file}" | awk 'NR == 1 { print $1 }')"
-
-            if [[ ! "${sha}" =~ ^[0-9a-f]{64}$ ]]; then
-              echo "Error: invalid SHA-256 for ${file}."
-              exit 2
+          formula=homebrew-tap/Formula/tinysync.rb
+          if [[ -f "$formula" ]]; then
+            current="$(sed -nE 's|.*/releases/download/v([0-9]+\.[0-9]+\.[0-9]+)/.*|\1|p' "$formula" | sort -u)"
+            if [[ ! "$current" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "Cannot determine the current Formula version." >&2
+              exit 1
             fi
+            if [[ "$(printf '%s\n' "$current" "$VERSION" | sort -V | tail -1)" != "$VERSION" ]]; then
+              echo "Skip older version $VERSION. The Formula already uses $current."
+              echo "stale=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
 
-            echo "${target}=${sha}" >> "${GITHUB_OUTPUT}"
+          base="https://github.com/lz-wang/tinysync/releases/download/${TAG}"
+          curl -fsSL "$base/checksums.txt" -o checksums.txt
+          echo "$MANIFEST  checksums.txt" | sha256sum -c -
+          for target in darwin_amd64 darwin_arm64 linux_amd64 linux_arm64; do
+            file="tinysync_${VERSION}_${target}.tar.gz"
+            curl -fsSL "$base/$file" -o "$file"
+            sha="$(sha256sum "$file" | cut -d ' ' -f1)"
+            grep -Fxq "$sha  $file" checksums.txt
+            echo "$target=$sha" >> "$GITHUB_OUTPUT"
           done
 
       - name: Generate Formula
-        if: steps.release.outputs.publish == 'true'
+        if: steps.release.outputs.publish == 'true' && steps.sha.outputs.stale != 'true'
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
           DARWIN_AMD64_SHA: ${{ steps.sha.outputs.darwin_amd64 }}
@@ -471,10 +493,13 @@ jobs:
           RUBY
 
       - name: Commit and push Formula
-        if: steps.release.outputs.publish == 'true'
+        id: formula
+        if: steps.release.outputs.publish == 'true' && steps.sha.outputs.stale != 'true'
         working-directory: homebrew-tap
         shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           set -euo pipefail
@@ -486,7 +511,17 @@ jobs:
             echo "Formula/tinysync.rb is already up to date for ${VERSION}."
             exit 0
           fi
-          git commit -m "tinysync ${VERSION}"
+          git commit -m "chore(tinysync): 发布 ${VERSION}"
+          latest="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq '.tag_name')"
+          if [[ ! "$latest" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Cannot determine the latest release." >&2
+            exit 1
+          fi
+          if [[ "$latest" != "$TAG" ]]; then
+            echo "Skip stale release $TAG. The latest release is $latest."
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           git push origin HEAD:main
 
   notify:
@@ -502,11 +537,13 @@ jobs:
       version: ${{ needs.prepare.outputs.version }}
       release_tag: ${{ needs.prepare.outputs.tag || inputs.tag || github.ref_name }}
       revision: ${{ needs.prepare.outputs.revision }}
+      optional_skips: ${{ needs.homebrew.outputs.stale == 'true' && 'Homebrew' || '' }}
       results: >-
         {"发布校验":"${{ needs.prepare.result }}","测试":"${{ needs.test.result }}",
          "协议集成":"${{ needs.integration.result }}","加固":"${{ needs.hardening.result }}",
          "打包":"${{ needs.package.result }}","Linux/Windows 冒烟":"${{ needs.smoke.result }}","发布":"${{ needs.publish.result }}",
-         "Homebrew":"${{ needs.homebrew.result }}"}
+         "WebDAV":"${{ needs.publish.outputs.webdav || 'skipped' }}",
+         "Homebrew":"${{ needs.homebrew.result == 'success' && needs.homebrew.outputs.stale == 'true' && 'skipped' || needs.homebrew.result }}"}
     secrets:
       PUSHOVER_TOKEN: ${{ secrets.PUSHOVER_TOKEN }}
       PUSHOVER_USER: ${{ secrets.PUSHOVER_USER }}
