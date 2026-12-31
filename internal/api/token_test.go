@@ -105,8 +105,9 @@ func listTokensViaAPI(t *testing.T, router testRouter) []map[string]any {
 func TestAPITokenLifecycleAPI(t *testing.T) {
 	router := newScopeTestEnv(t).router
 
+	expiresAt := time.Now().UTC().Add(24 * time.Hour).Format(time.RFC3339)
 	raw, dto := createTokenViaAPI(t, router,
-		`{"name": "automation", "scopes": ["read", "run"], "expires_at": "2026-12-31T00:00:00Z"}`)
+		fmt.Sprintf(`{"name": "automation", "scopes": ["read", "run"], "expires_at": %q}`, expiresAt))
 	if dto["prefix"] != raw[:len("ts_")+8] {
 		t.Errorf("prefix = %v, want %q", dto["prefix"], raw[:len("ts_")+8])
 	}
