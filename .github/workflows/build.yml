@@ -128,6 +128,7 @@ jobs:
         run: echo "Go cache miss"
 
       # The build and smoke jobs compile the binaries. Instrument Go tests once.
+      - run: python3 -B -m unittest discover -s .github/scripts
       - run: make ci-install
       - run: make check
       - run: make test GO_COVERAGE=1
@@ -247,16 +248,14 @@ jobs:
       - name: Upload archive and checksum to WebDAV
         if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
         continue-on-error: true
-        # pin 到 v1 分支当前 commit，避免 floating tag 行为漂移。
-        uses: bxb100/action-upload-webdav@d19f1edf785abf4b0b7f818ba46b6dba9b0334c6 # v1
-        with:
-          webdav_address: ${{ secrets.WEBDAV_SERVER }}
-          webdav_username: ${{ secrets.WEBDAV_USERNAME }}
-          webdav_password: ${{ secrets.WEBDAV_PASSWORD }}
-          webdav_upload_path: "/Shares/github/${{ github.repository }}/${{ needs.prepare.outputs.version }}"
-          files: |
-            dist/tinysync_${{ needs.prepare.outputs.version }}_${{ matrix.goos }}_${{ matrix.goarch }}.${{ matrix.archive }}
-            dist/tinysync_${{ needs.prepare.outputs.version }}_${{ matrix.goos }}_${{ matrix.goarch }}.${{ matrix.archive }}.sha256
+        shell: bash
+        env:
+          WEBDAV_SERVER: ${{ secrets.WEBDAV_SERVER }}
+          WEBDAV_USERNAME: ${{ secrets.WEBDAV_USERNAME }}
+          WEBDAV_PASSWORD: ${{ secrets.WEBDAV_PASSWORD }}
+          REMOTE_DIR: Shares/github/${{ github.repository }}/snapshots/${{ needs.prepare.outputs.version }}
+          ARCHIVE: dist/tinysync_${{ needs.prepare.outputs.version }}_${{ matrix.goos }}_${{ matrix.goarch }}.${{ matrix.archive }}
+        run: python3 .github/scripts/webdav.py "$REMOTE_DIR" "$ARCHIVE" "$ARCHIVE.sha256"
 
   smoke:
     name: Smoke ${{ matrix.os }}

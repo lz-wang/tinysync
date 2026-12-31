@@ -345,29 +345,28 @@ jobs:
       # WebDAV 只在 GitHub Release 成功后镜像完整正式版本，避免
       # build 中途失败留下"半发行版本"目录；镜像失败不阻断发布
       # （GitHub Release 始终是权威分发渠道）。
+      - name: Checkout workflow tools for older tags
+        continue-on-error: true
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.workflow_sha }}
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+          path: workflow-tools
+
       - name: Mirror release to WebDAV
         continue-on-error: true
-        # pin 到 v1 分支当前 commit，避免 floating tag 行为漂移。
-        uses: bxb100/action-upload-webdav@d19f1edf785abf4b0b7f818ba46b6dba9b0334c6 # v1
-        with:
-          webdav_address: ${{ secrets.WEBDAV_SERVER }}
-          webdav_username: ${{ secrets.WEBDAV_USERNAME }}
-          webdav_password: ${{ secrets.WEBDAV_PASSWORD }}
-          webdav_upload_path: "/Shares/github/${{ github.repository }}/${{ needs.prepare.outputs.version }}"
-          files: |
-            dist/tinysync_${{ needs.prepare.outputs.version }}_linux_amd64.tar.gz
-            dist/tinysync_${{ needs.prepare.outputs.version }}_linux_amd64.tar.gz.sha256
-            dist/tinysync_${{ needs.prepare.outputs.version }}_linux_arm64.tar.gz
-            dist/tinysync_${{ needs.prepare.outputs.version }}_linux_arm64.tar.gz.sha256
-            dist/tinysync_${{ needs.prepare.outputs.version }}_darwin_amd64.tar.gz
-            dist/tinysync_${{ needs.prepare.outputs.version }}_darwin_amd64.tar.gz.sha256
-            dist/tinysync_${{ needs.prepare.outputs.version }}_darwin_arm64.tar.gz
-            dist/tinysync_${{ needs.prepare.outputs.version }}_darwin_arm64.tar.gz.sha256
-            dist/tinysync_${{ needs.prepare.outputs.version }}_windows_amd64.zip
-            dist/tinysync_${{ needs.prepare.outputs.version }}_windows_amd64.zip.sha256
-            dist/tinysync_${{ needs.prepare.outputs.version }}_windows_arm64.zip
-            dist/tinysync_${{ needs.prepare.outputs.version }}_windows_arm64.zip.sha256
-            dist/checksums.txt
+        shell: bash
+        env:
+          WEBDAV_SERVER: ${{ secrets.WEBDAV_SERVER }}
+          WEBDAV_USERNAME: ${{ secrets.WEBDAV_USERNAME }}
+          WEBDAV_PASSWORD: ${{ secrets.WEBDAV_PASSWORD }}
+          REMOTE_DIR: Shares/github/${{ github.repository }}/${{ needs.prepare.outputs.version }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          python3 workflow-tools/.github/scripts/webdav.py "$REMOTE_DIR" \
+            dist/tinysync_"${VERSION}"_{linux,darwin}_{amd64,arm64}.tar.gz{,.sha256} \
+            dist/tinysync_"${VERSION}"_windows_{amd64,arm64}.zip{,.sha256} dist/checksums.txt
 
   # 从 GitHub Release 读取四份 .sha256，生成并推送 Formula。
   # 仅处理最新发行版，防止补跑旧标签时回退配方。

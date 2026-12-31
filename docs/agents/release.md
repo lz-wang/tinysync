@@ -19,6 +19,8 @@ Windows 在 Git Bash 中设置 `RUNNER_OS=Windows`，程序路径改为 `./tinys
 
 [Build](../../.github/workflows/build.yml) 检查面向 main 的 PR 和 main 推送，纯文档改动跳过自动构建。main 推送和手动构建还会尝试将开发快照上传到 WebDAV。
 
+[WebDAV 上传脚本](../../.github/scripts/webdav.py)使用 Python 标准库。请在仓库 Secrets 中配置 `WEBDAV_SERVER`、`WEBDAV_USERNAME` 和 `WEBDAV_PASSWORD`。脚本逐级检查并创建目录，仅上传指定文件。开发快照存入 `Shares/github/<所有者>/<仓库>/snapshots/<版本>/`。正式镜像存入 `Shares/github/<所有者>/<仓库>/<版本>/`。上传失败不阻断构建或发布。
+
 版本确定后，Linux 和 Windows 原生冒烟、协议集成、加固和测试并行执行。测试通过后才能开始六平台交叉构建及快照上传。通知等待所有任务结束。
 
 构建任务分别缓存 Go 模块（GoMod）和编译结果（Go）。模块按运行系统、架构、实际 Go 版本、go.mod 和 go.sum 区分。测试任务写入 Linux 模块缓存，原生冒烟任务写入 Windows 模块缓存。编译缓存还区分覆盖率、各协议、加固、原生和每个交叉目标。命中只表示恢复了对应目录。真实协议测试每次都运行。缓存缺失时，各任务自行下载和编译。
