@@ -186,7 +186,7 @@ func tokenFixture(id string, now time.Time, expires *time.Time) (auth.APIToken, 
 		ID:        id,
 		Name:      "automation-" + id,
 		Prefix:    "ts_abcd1234",
-		Scopes:    []auth.Scope{auth.ScopeRead, auth.ScopeRun},
+		Scopes:    []auth.Scope{auth.ScopeRead},
 		CreatedAt: now,
 		ExpiresAt: expires,
 	}
@@ -219,8 +219,8 @@ func TestAPITokenRoundTrip(t *testing.T) {
 		if got.Name != token.Name || got.Prefix != token.Prefix {
 			t.Errorf("token metadata = %+v, want %+v", got, token)
 		}
-		if len(got.Scopes) != 2 || got.Scopes[0] != auth.ScopeRead || got.Scopes[1] != auth.ScopeRun {
-			t.Errorf("scopes = %v, want [read run]", got.Scopes)
+		if len(got.Scopes) != 1 || got.Scopes[0] != auth.ScopeRead {
+			t.Errorf("scopes = %v, want [read]", got.Scopes)
 		}
 		if got.ExpiresAt == nil || !got.ExpiresAt.Equal(expires) {
 			t.Errorf("expires_at = %v, want %v", got.ExpiresAt, expires)
@@ -309,8 +309,13 @@ func TestScanTokenRejectsCorruptedScopes(t *testing.T) {
 			t.Errorf("GetAPIToken(%s) = %v, want ErrInvalidInput", id, err)
 		}
 	}
-	if _, err := repo.ListAPITokens(ctx); !errors.Is(err, auth.ErrInvalidInput) {
-		t.Errorf("ListAPITokens with corrupted rows = %v, want ErrInvalidInput", err)
+	valid, hash := tokenFixture("tok_valid", now, nil)
+	if err := repo.CreateAPIToken(ctx, valid, hash); err != nil {
+		t.Fatal(err)
+	}
+	list, err := repo.ListAPITokens(ctx)
+	if err != nil || len(list) != 1 || list[0].ID != valid.ID {
+		t.Errorf("ListAPITokens = (%v, %v), want only the valid token", list, err)
 	}
 }
 
@@ -423,7 +428,7 @@ func TestListAPITokens(t *testing.T) {
 
 	tokA, hashA := tokenFixture("tok_a", now, nil)
 	tokB, hashB := tokenFixture("tok_b", now.Add(time.Second), nil)
-	tokB.Scopes = []auth.Scope{auth.ScopeAdmin}
+	tokB.Scopes = []auth.Scope{auth.ScopeWrite}
 	if err := repo.CreateAPIToken(ctx, tokB, hashB); err != nil {
 		t.Fatalf("CreateAPIToken b: %v", err)
 	}
@@ -441,8 +446,8 @@ func TestListAPITokens(t *testing.T) {
 	if list[0].ID != "tok_a" || list[1].ID != "tok_b" {
 		t.Errorf("list order = (%s, %s), want created_at ASC (tok_a, tok_b)", list[0].ID, list[1].ID)
 	}
-	if len(list[1].Scopes) != 1 || list[1].Scopes[0] != auth.ScopeAdmin {
-		t.Errorf("tok_b scopes = %v, want [admin]", list[1].Scopes)
+	if len(list[1].Scopes) != 1 || list[1].Scopes[0] != auth.ScopeWrite {
+		t.Errorf("tok_b scopes = %v, want [write]", list[1].Scopes)
 	}
 }
 
@@ -484,22 +489,21 @@ func TestPersistenceAcrossRestart(t *testing.T) {
 	}
 }
 
-// scope 存储格式：排序去重后的 JSON 数组，可无损往返；未知 scope
-// 拒绝。
+// 创建和读取令牌都只接受有效权限，并保留最高权限。
 func TestScopeMarshaling(t *testing.T) {
-	raw, err := auth.MarshalScopes([]auth.Scope{auth.ScopeRun, auth.ScopeRead, auth.ScopeRun})
+	raw, err := auth.MarshalScopes([]auth.Scope{auth.ScopeWrite, auth.ScopeRead, auth.ScopeWrite})
 	if err != nil {
 		t.Fatalf("MarshalScopes: %v", err)
 	}
-	if raw != `["read","run"]` {
-		t.Fatalf("marshaled scopes = %s, want [\"read\",\"run\"]", raw)
+	if raw != `["write"]` {
+		t.Fatalf("marshaled scopes = %s, want [\"write\"]", raw)
 	}
 	scopes, err := auth.UnmarshalScopes(raw)
 	if err != nil {
 		t.Fatalf("UnmarshalScopes: %v", err)
 	}
-	if len(scopes) != 2 || scopes[0] != auth.ScopeRead || scopes[1] != auth.ScopeRun {
-		t.Errorf("round-trip scopes = %v, want [read run]", scopes)
+	if len(scopes) != 1 || scopes[0] != auth.ScopeWrite {
+		t.Errorf("round-trip scopes = %v, want [write]", scopes)
 	}
 
 	if _, err := auth.MarshalScopes(nil); !errors.Is(err, auth.ErrInvalidInput) {
@@ -508,7 +512,9 @@ func TestScopeMarshaling(t *testing.T) {
 	if _, err := auth.MarshalScopes([]auth.Scope{"root"}); !errors.Is(err, auth.ErrInvalidInput) {
 		t.Errorf("MarshalScopes(unknown) = %v, want ErrInvalidInput", err)
 	}
-	if _, err := auth.UnmarshalScopes(`["sudo"]`); !errors.Is(err, auth.ErrInvalidInput) {
-		t.Errorf("UnmarshalScopes(unknown) = %v, want ErrInvalidInput", err)
+	for _, raw := range []string{`["sudo"]`, `["write","unknown"]`, `[]`, `null`} {
+		if _, err := auth.UnmarshalScopes(raw); !errors.Is(err, auth.ErrInvalidInput) {
+			t.Errorf("UnmarshalScopes(%s) = %v, want ErrInvalidInput", raw, err)
+		}
 	}
 }

@@ -1,6 +1,6 @@
 import AddOutlinedIcon from '@mui/icons-material/AddOutlined'
 import TerminalRoundedIcon from '@mui/icons-material/TerminalRounded'
-import { Alert, Box, Button, CircularProgress, MenuItem, Stack, TextField } from '@mui/material'
+import { Alert, Box, Button, CircularProgress, MenuItem, TextField } from '@mui/material'
 import { useCallback, useEffect, useState } from 'react'
 
 import {
@@ -192,23 +192,7 @@ export default function TokensPage() {
                                         />
                                     }
                                 >
-                                    <Stack direction="row" sx={{ gap: 0.5, flexWrap: 'wrap' }}>
-                                        {token.scopes.map(scope => (
-                                            <Box
-                                                key={scope}
-                                                sx={{
-                                                    border: 1,
-                                                    borderColor: 'divider',
-                                                    borderRadius: 0.75,
-                                                    px: 0.75,
-                                                    fontSize: 12,
-                                                    fontFamily: 'monospace',
-                                                }}
-                                            >
-                                                {scope}
-                                            </Box>
-                                        ))}
-                                    </Stack>
+                                    <span>{token.scopes.includes('write') ? '读写' : '只读'}</span>
                                     <SettingStatus
                                         label={status.label}
                                         color={

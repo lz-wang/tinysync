@@ -23,11 +23,10 @@ func registerShareRoutes(group *gin.RouterGroup, svc *share.Service) {
 		return
 	}
 	h := &shareHandlers{svc: svc}
-	// 权限矩阵：查询 read；创建 / 更新 / 删除 admin。
 	group.GET("/shares", requireScope(auth.ScopeRead), h.list)
-	group.POST("/shares", requireScope(auth.ScopeAdmin), h.create)
-	group.PATCH("/shares/:id", requireScope(auth.ScopeAdmin), h.update)
-	group.DELETE("/shares/:id", requireScope(auth.ScopeAdmin), h.remove)
+	group.POST("/shares", requireScope(auth.ScopeWrite), h.create)
+	group.PATCH("/shares/:id", requireScope(auth.ScopeWrite), h.update)
+	group.DELETE("/shares/:id", requireScope(auth.ScopeWrite), h.remove)
 }
 
 // registerSharedServingRoutes 注册公开共享路由：/shared/:slug 是浏览页

@@ -147,21 +147,22 @@ func (s *Service) AuthenticateSession(ctx context.Context, rawToken string) (Pri
 	return SessionPrincipal(), session, nil
 }
 
-// SessionPrincipal 返回 Web Session 的 principal：唯一 admin 身份，
-// 持有完整授权集合（read + run + admin）。
+// SessionPrincipal 返回具有读写权限的管理员会话主体。
 func SessionPrincipal() Principal {
 	return Principal{
 		Kind:      PrincipalKindWebSession,
 		SubjectID: AdminSubject,
-		Scopes:    []Scope{ScopeAdmin, ScopeRead, ScopeRun},
+		Scopes:    []Scope{ScopeWrite},
 	}
 }
 
-// Authorize 判定 principal 是否具备所需 scope：admin ⇒ read + run；
-// run ⇏ read；read ⇏ run。
+// Authorize 允许读写令牌访问只读接口。未知权限一律拒绝。
 func Authorize(p Principal, required Scope) bool {
+	if !required.Valid() {
+		return false
+	}
 	for _, scope := range p.Scopes {
-		if scope == ScopeAdmin || scope == required {
+		if scope == ScopeWrite || scope == required {
 			return true
 		}
 	}
@@ -175,9 +176,7 @@ type CreateAPITokenInput struct {
 	ExpiresAt *time.Time
 }
 
-// CreateAPIToken 创建 API Token：名称与 scope 校验、scope 规范化
-// （排序去重）、过期时刻必须在未来；raw token 只在返回值中出现
-// 一次，之后无法取回。
+// CreateAPIToken 校验名称、权限和过期时间。完整令牌仅在创建时返回一次。
 func (s *Service) CreateAPIToken(ctx context.Context, input CreateAPITokenInput) (APIToken, string, error) {
 	name := strings.TrimSpace(input.Name)
 	if err := ValidateTokenName(name); err != nil {
@@ -214,8 +213,7 @@ func (s *Service) CreateAPIToken(ctx context.Context, input CreateAPITokenInput)
 	return token, raw, nil
 }
 
-// ListAPITokens 返回全部 token 元数据（绝不包含 raw token 与
-// token_hash）。
+// ListAPITokens 返回权限有效的令牌元数据，不包含完整令牌或哈希值。
 func (s *Service) ListAPITokens(ctx context.Context) ([]APIToken, error) {
 	return s.repo.ListAPITokens(ctx)
 }

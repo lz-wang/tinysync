@@ -1027,7 +1027,7 @@ func TestCancelRunAPI(t *testing.T) {
 	runID, _ := decodeJSON(t, rec)["run_id"].(string)
 	waitForRunState(t, router, jobID, job.RunRunning)
 
-	// read scope token：403（取消与触发同级，要求 run scope）。
+	// 只读令牌不能取消运行。
 	readRaw, _ := createTokenViaAPI(t, router, `{"name": "reader", "scopes": ["read"]}`)
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/runs/"+runID+"/cancel", nil)
 	req.Header.Set("Authorization", "Bearer "+readRaw)

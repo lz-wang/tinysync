@@ -3,11 +3,11 @@ import {
     Alert,
     Box,
     Button,
-    Checkbox,
     DialogActions,
     DialogContent,
     FormControlLabel,
-    FormGroup,
+    Radio,
+    RadioGroup,
     Stack,
     TextField,
     Typography,
@@ -17,11 +17,9 @@ import { type FormEvent, useCallback, useState } from 'react'
 import type { APITokenScope, CreateAPITokenInput } from '../../api'
 import AppDialog from '../../app/AppDialog'
 
-// scopeOptions 是可选 scope 及说明；admin 蕴含 read + run。
 const scopeOptions: Array<{ value: APITokenScope; label: string; hint: string }> = [
-    { value: 'read', label: 'read', hint: '查询与下载' },
-    { value: 'run', label: 'run', hint: '手动触发同步任务' },
-    { value: 'admin', label: 'admin', hint: '全部权限（含 read + run）' },
+    { value: 'read', label: '只读', hint: '查询同步数据、下载文件' },
+    { value: 'write', label: '读写', hint: '还可运行或取消任务、修改配置、管理令牌' },
 ]
 
 interface CreateTokenDialogProps {
@@ -31,11 +29,10 @@ interface CreateTokenDialogProps {
     onCreated: (input: CreateAPITokenInput) => Promise<void>
 }
 
-// CreateTokenDialog 创建 API 令牌：名称、scope 复选与可选过期
-// 时刻。scope / 过期创建后不可变。
+// 令牌创建后无法更改权限和过期时间。
 export default function CreateTokenDialog({ open, onClose, onCreated }: CreateTokenDialogProps) {
     const [name, setName] = useState('')
-    const [scopes, setScopes] = useState<APITokenScope[]>([])
+    const [scope, setScope] = useState<APITokenScope>('read')
     const [expiresAt, setExpiresAt] = useState('')
     const [submitting, setSubmitting] = useState(false)
     const [error, setError] = useState<string | null>(null)
@@ -46,7 +43,7 @@ export default function CreateTokenDialog({ open, onClose, onCreated }: CreateTo
         setPrevOpen(open)
         if (open) {
             setName('')
-            setScopes([])
+            setScope('read')
             setExpiresAt('')
             setSubmitting(false)
             setError(null)
@@ -62,12 +59,6 @@ export default function CreateTokenDialog({ open, onClose, onCreated }: CreateTo
         [open],
     )
 
-    const toggleScope = (scope: APITokenScope) => {
-        setScopes(current =>
-            current.includes(scope) ? current.filter(s => s !== scope) : [...current, scope],
-        )
-    }
-
     const handleSubmit = async (event: FormEvent) => {
         event.preventDefault()
         if (submitting) {
@@ -78,7 +69,7 @@ export default function CreateTokenDialog({ open, onClose, onCreated }: CreateTo
         try {
             await onCreated({
                 name: name.trim(),
-                scopes,
+                scopes: [scope],
                 ...(expiresAt === '' ? {} : { expires_at: new Date(expiresAt).toISOString() }),
             })
         } catch (e) {
@@ -109,26 +100,20 @@ export default function CreateTokenDialog({ open, onClose, onCreated }: CreateTo
                             disabled={submitting}
                             inputRef={focusNameInput}
                         />
-                        <FormGroup>
+                        <RadioGroup aria-label="令牌权限" value={scope} sx={{ gap: 1 }}>
                             {scopeOptions.map(option => (
                                 <FormControlLabel
                                     key={option.value}
-                                    control={
-                                        <Checkbox
-                                            checked={scopes.includes(option.value)}
-                                            onChange={() => toggleScope(option.value)}
-                                            disabled={submitting}
-                                        />
-                                    }
+                                    value={option.value}
+                                    control={<Radio />}
+                                    onChange={() => setScope(option.value)}
+                                    disabled={submitting}
                                     label={
-                                        <Stack
-                                            direction="row"
-                                            spacing={1}
-                                            sx={{ alignItems: 'center' }}
-                                        >
+                                        <Stack component="span">
                                             <Typography
+                                                component="span"
                                                 variant="body2"
-                                                sx={{ fontFamily: 'monospace' }}
+                                                sx={{ fontWeight: 600 }}
                                             >
                                                 {option.label}
                                             </Typography>
@@ -139,7 +124,7 @@ export default function CreateTokenDialog({ open, onClose, onCreated }: CreateTo
                                     }
                                 />
                             ))}
-                        </FormGroup>
+                        </RadioGroup>
                         <TextField
                             fullWidth
                             type="datetime-local"
@@ -159,7 +144,7 @@ export default function CreateTokenDialog({ open, onClose, onCreated }: CreateTo
                     <Button
                         type="submit"
                         variant="contained"
-                        disabled={name.trim() === '' || scopes.length === 0 || submitting}
+                        disabled={name.trim() === '' || submitting}
                     >
                         {submitting ? '创建中…' : '创建'}
                     </Button>

@@ -6,7 +6,6 @@ package sqlite
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -149,14 +148,14 @@ const tokenColumns = "id, name, prefix, scopes_json, created_at, expires_at, las
 
 // CreateAPIToken 实现 auth.Repository。
 func (r *Repository) CreateAPIToken(ctx context.Context, token auth.APIToken, tokenHash []byte) error {
-	scopesJSON, err := json.Marshal(token.Scopes)
+	scopesJSON, err := auth.MarshalScopes(token.Scopes)
 	if err != nil {
 		return fmt.Errorf("marshal scopes of api token %s: %w", token.ID, err)
 	}
 	_, err = r.db.ExecContext(ctx, `INSERT INTO api_tokens
 		(id, name, prefix, token_hash, scopes_json, created_at, expires_at, last_used_at, revoked_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL)`,
-		token.ID, token.Name, token.Prefix, tokenHash, string(scopesJSON),
+		token.ID, token.Name, token.Prefix, tokenHash, scopesJSON,
 		token.CreatedAt.UnixMilli(), nullMillis(token.ExpiresAt),
 	)
 	return mapError("create api token", token.ID, err)
@@ -190,6 +189,10 @@ func (r *Repository) ListAPITokens(ctx context.Context) ([]auth.APIToken, error)
 	var list []auth.APIToken
 	for rows.Next() {
 		token, err := scanToken(rows)
+		// 权限无效的令牌无法认证，也不应阻止管理员查看其他令牌。
+		if errors.Is(err, auth.ErrInvalidInput) {
+			continue
+		}
 		if err != nil {
 			return nil, fmt.Errorf("scan api token: %w", err)
 		}

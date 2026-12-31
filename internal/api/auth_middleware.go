@@ -10,8 +10,7 @@ import (
 	"tinysync/internal/auth"
 )
 
-// requireScope 返回授权中间件：要求已认证 principal 具备所需
-// scope（admin ⇒ read + run 由 auth.Authorize 判定）。
+// requireScope 要求已认证的主体具备指定权限。
 func requireScope(required auth.Scope) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		principal, ok := principalOf(c)

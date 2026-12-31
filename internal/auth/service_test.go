@@ -187,7 +187,7 @@ func TestSetAdminPasswordAndLogin(t *testing.T) {
 	if principal.Kind != PrincipalKindWebSession || principal.SubjectID != AdminSubject {
 		t.Errorf("principal = %+v, want web_session/admin", principal)
 	}
-	for _, scope := range []Scope{ScopeRead, ScopeRun, ScopeAdmin} {
+	for _, scope := range []Scope{ScopeRead, ScopeWrite} {
 		if !Authorize(principal, scope) {
 			t.Errorf("session principal lacks scope %s", scope)
 		}
@@ -424,7 +424,6 @@ func TestPasswordHashRoundTrip(t *testing.T) {
 	}
 }
 
-// Authorize 语义矩阵：admin ⇒ read + run；run ⇏ read；read ⇏ run。
 func TestAuthorizeScopeSemantics(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -432,15 +431,12 @@ func TestAuthorizeScopeSemantics(t *testing.T) {
 		required Scope
 		want     bool
 	}{
-		{"admin implies read", []Scope{ScopeAdmin}, ScopeRead, true},
-		{"admin implies run", []Scope{ScopeAdmin}, ScopeRun, true},
-		{"admin implies admin", []Scope{ScopeAdmin}, ScopeAdmin, true},
 		{"read allows read", []Scope{ScopeRead}, ScopeRead, true},
-		{"read denies run", []Scope{ScopeRead}, ScopeRun, false},
-		{"read denies admin", []Scope{ScopeRead}, ScopeAdmin, false},
-		{"run allows run", []Scope{ScopeRun}, ScopeRun, true},
-		{"run denies read", []Scope{ScopeRun}, ScopeRead, false},
-		{"run denies admin", []Scope{ScopeRun}, ScopeAdmin, false},
+		{"read denies write", []Scope{ScopeRead}, ScopeWrite, false},
+		{"write implies read", []Scope{ScopeWrite}, ScopeRead, true},
+		{"write allows write", []Scope{ScopeWrite}, ScopeWrite, true},
+		{"write denies unknown", []Scope{ScopeWrite}, "unknown", false},
+		{"unknown denies read", []Scope{"unknown"}, ScopeRead, false},
 		{"empty denies all", nil, ScopeRead, false},
 	}
 	for _, tc := range cases {

@@ -44,7 +44,7 @@ type Repository interface {
 	GetAPIToken(ctx context.Context, id string) (APIToken, error)
 	// GetAPITokenByHash 按 hash 读取 token（认证路径）。
 	GetAPITokenByHash(ctx context.Context, tokenHash []byte) (APIToken, error)
-	// ListAPITokens 返回全部 token 元数据，顺序稳定。
+	// ListAPITokens 返回权限有效的令牌元数据，顺序稳定。
 	ListAPITokens(ctx context.Context) ([]APIToken, error)
 	// RevokeAPIToken 幂等软撤销：已撤销的 token 再次撤销仍成功且
 	// 不改动既有 revoked_at。

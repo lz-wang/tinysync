@@ -31,22 +31,21 @@ func registerJobRoutes(group *gin.RouterGroup, svc *job.Service, runner *job.Run
 		return
 	}
 	h := &jobHandlers{svc: svc, runner: runner, oci: ociSvc}
-	// 权限矩阵：查询 read；创建 / 更新 / 删除 admin；手动触发 run
-	//（run 不含 read）。
+	// 管理本地目录、修改任务、触发和取消运行均需要读写权限。
 	group.GET("/jobs", requireScope(auth.ScopeRead), h.list)
-	group.GET("/jobs/local-directories", requireScope(auth.ScopeAdmin), h.listLocalDirectories)
-	group.POST("/jobs/local-directories", requireScope(auth.ScopeAdmin), h.createLocalDirectory)
-	group.POST("/jobs", requireScope(auth.ScopeAdmin), h.create)
+	group.GET("/jobs/local-directories", requireScope(auth.ScopeWrite), h.listLocalDirectories)
+	group.POST("/jobs/local-directories", requireScope(auth.ScopeWrite), h.createLocalDirectory)
+	group.POST("/jobs", requireScope(auth.ScopeWrite), h.create)
 	group.GET("/jobs/:id", requireScope(auth.ScopeRead), h.get)
-	group.PATCH("/jobs/:id", requireScope(auth.ScopeAdmin), h.update)
-	group.DELETE("/jobs/:id", requireScope(auth.ScopeAdmin), h.delete)
+	group.PATCH("/jobs/:id", requireScope(auth.ScopeWrite), h.update)
+	group.DELETE("/jobs/:id", requireScope(auth.ScopeWrite), h.delete)
 	if runner != nil {
-		group.POST("/jobs/:id/run", requireScope(auth.ScopeRun), h.run)
+		group.POST("/jobs/:id/run", requireScope(auth.ScopeWrite), h.run)
 		group.GET("/jobs/:id/status", requireScope(auth.ScopeRead), h.status)
 		group.GET("/runs", requireScope(auth.ScopeRead), h.listRuns)
 		group.GET("/runs/:id", requireScope(auth.ScopeRead), h.getRun)
 		group.GET("/runs/:id/items", requireScope(auth.ScopeRead), h.listRunItems)
-		group.POST("/runs/:id/cancel", requireScope(auth.ScopeRun), h.cancelRun)
+		group.POST("/runs/:id/cancel", requireScope(auth.ScopeWrite), h.cancelRun)
 	}
 }
 
@@ -795,8 +794,7 @@ func (h *jobHandlers) runWithProgress(run job.RunRecord, name string) runDTO {
 // cancelRun POST /api/v1/runs/:id/cancel。手动停止进行中的运行：取消
 // 异步生效（取消链中断拨号 / 扫描 / 传输），立即返回 202；仍 active 的
 // 重复取消幂等 202（cancel 本身幂等，前端竞态无需特殊处理）。run 已
-// 终态返回 409 并附当前状态；不存在返回 404。scope 为 run（与触发运行
-// 同级），不要求 admin。
+// 终态返回 409 并附当前状态；不存在返回 404。
 func (h *jobHandlers) cancelRun(c *gin.Context) {
 	if h.runner == nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})

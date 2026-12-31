@@ -101,13 +101,16 @@ func listTokensViaAPI(t *testing.T, router testRouter) []map[string]any {
 }
 
 // Token CRUD：create（raw 唯一一次）→ list（无 raw）→ revoke 幂等
-// → 输入校验 → api-tokens 端点自身 admin-only。
+// → 输入校验 → api-tokens 端点要求读写权限。
 func TestAPITokenLifecycleAPI(t *testing.T) {
 	router := newScopeTestEnv(t).router
 
 	expiresAt := time.Now().UTC().Add(24 * time.Hour).Format(time.RFC3339)
 	raw, dto := createTokenViaAPI(t, router,
-		fmt.Sprintf(`{"name": "automation", "scopes": ["read", "run"], "expires_at": %q}`, expiresAt))
+		fmt.Sprintf(`{"name": "automation", "scopes": ["read", "write"], "expires_at": %q}`, expiresAt))
+	if scopes, ok := dto["scopes"].([]any); !ok || len(scopes) != 1 || scopes[0] != "write" {
+		t.Errorf("created scopes = %v, want [write]", dto["scopes"])
+	}
 	if dto["prefix"] != raw[:len("ts_")+8] {
 		t.Errorf("prefix = %v, want %q", dto["prefix"], raw[:len("ts_")+8])
 	}
@@ -151,6 +154,9 @@ func TestAPITokenLifecycleAPI(t *testing.T) {
 	// 输入校验：未知 scope / 空 name / 空 scopes / 非法 expires_at → 400。
 	for _, body := range []string{
 		`{"name": "x", "scopes": ["sudo"]}`,
+		`{"name": "x", "scopes": ["run"]}`,
+		`{"name": "x", "scopes": ["admin"]}`,
+		`{"name": "x", "scopes": ["write", "run"]}`,
 		`{"name": " ", "scopes": ["read"]}`,
 		`{"name": "x", "scopes": []}`,
 		`{"name": "x", "scopes": ["read"], "expires_at": "not-a-time"}`,
@@ -160,7 +166,7 @@ func TestAPITokenLifecycleAPI(t *testing.T) {
 		}
 	}
 
-	// api-tokens 端点要求 admin：read token → 403。
+	// api-tokens 端点要求 write：read token → 403。
 	readRaw, _ := createTokenViaAPI(t, router, `{"name": "reader", "scopes": ["read"]}`)
 	if rec := doJSON(t, router, http.MethodGet, "/api/v1/api-tokens", ""); rec.Code != http.StatusOK {
 		t.Fatalf("admin session list tokens = %d", rec.Code)
@@ -174,17 +180,38 @@ func TestAPITokenLifecycleAPI(t *testing.T) {
 	}
 }
 
-// scope 语义矩阵：read / run / admin 边界、Bearer 优先、过期与
+func TestInvalidStoredTokenScopes(t *testing.T) {
+	env := newScopeTestEnv(t)
+	_, valid := createTokenViaAPI(t, env.router, `{"name":"valid","scopes":["read"]}`)
+	for _, scopes := range []string{`["run"]`, `["admin"]`, `["read","run"]`} {
+		raw, token := createTokenViaAPI(t, env.router, `{"name":"invalid","scopes":["read"]}`)
+		if _, err := env.db.ExecContext(t.Context(), "UPDATE api_tokens SET scopes_json = ? WHERE id = ?", scopes, token["id"]); err != nil {
+			t.Fatal(err)
+		}
+		if rec := env.doBearer(http.MethodGet, "/api/v1/sources", raw, ""); rec.Code != http.StatusUnauthorized {
+			t.Errorf("stored %s GET sources = %d, want 401", scopes, rec.Code)
+		}
+	}
+	list := listTokensViaAPI(t, env.router)
+	if len(list) != 1 || list[0]["id"] != valid["id"] {
+		t.Fatalf("tokens = %v, want only the valid token", list)
+	}
+	path := fmt.Sprintf("/api/v1/api-tokens/%s/revoke", valid["id"])
+	if rec := doJSON(t, env.router, http.MethodPost, path, ""); rec.Code != http.StatusNoContent {
+		t.Errorf("revoke valid token = %d, want 204", rec.Code)
+	}
+}
+
+// scope 语义矩阵：read / write 边界、Bearer 优先、过期与
 // 撤销立即生效。
 func TestTokenScopeEnforcement(t *testing.T) {
 	env := newScopeTestEnv(t)
 	router := env.router
 
 	readRaw, _ := createTokenViaAPI(t, router, `{"name": "reader", "scopes": ["read"]}`)
-	runRaw, _ := createTokenViaAPI(t, router, `{"name": "runner", "scopes": ["run"]}`)
-	adminRaw, _ := createTokenViaAPI(t, router, `{"name": "chief", "scopes": ["admin"]}`)
+	writeRaw, _ := createTokenViaAPI(t, router, `{"name": "writer", "scopes": ["write"]}`)
 
-	// read：GET 允许；POST run / POST admin 资源 403。
+	// 只读令牌可以查询，不能启动任务或修改配置。
 	if rec := env.doBearer(http.MethodGet, "/api/v1/sources", readRaw, ""); rec.Code != http.StatusOK {
 		t.Errorf("read token GET sources = %d, want 200", rec.Code)
 	}
@@ -195,23 +222,15 @@ func TestTokenScopeEnforcement(t *testing.T) {
 		t.Errorf("read token create source = %d, want 403", rec.Code)
 	}
 
-	// run：run 到达 handler（job 缺失为 404 而非 401/403）；read 403。
-	if rec := env.doBearer(http.MethodPost, "/api/v1/jobs/some/run", runRaw, ""); rec.Code != http.StatusNotFound {
-		t.Errorf("run token run = %d, want handler-level 404", rec.Code)
+	// 读写令牌可以查询、触发运行和管理令牌。
+	if rec := env.doBearer(http.MethodGet, "/api/v1/sources", writeRaw, ""); rec.Code != http.StatusOK {
+		t.Errorf("write token GET sources = %d, want 200", rec.Code)
 	}
-	if rec := env.doBearer(http.MethodGet, "/api/v1/sources", runRaw, ""); rec.Code != http.StatusForbidden {
-		t.Errorf("run token GET sources = %d, want 403", rec.Code)
+	if rec := env.doBearer(http.MethodPost, "/api/v1/jobs/some/run", writeRaw, ""); rec.Code != http.StatusNotFound {
+		t.Errorf("write token run = %d, want handler-level 404", rec.Code)
 	}
-
-	// admin：全部允许（admin ⇒ read + run）。
-	if rec := env.doBearer(http.MethodGet, "/api/v1/sources", adminRaw, ""); rec.Code != http.StatusOK {
-		t.Errorf("admin token GET sources = %d, want 200", rec.Code)
-	}
-	if rec := env.doBearer(http.MethodPost, "/api/v1/jobs/some/run", adminRaw, ""); rec.Code != http.StatusNotFound {
-		t.Errorf("admin token run = %d, want handler-level 404", rec.Code)
-	}
-	if rec := env.doBearer(http.MethodGet, "/api/v1/api-tokens", adminRaw, ""); rec.Code != http.StatusOK {
-		t.Errorf("admin token list tokens = %d, want 200", rec.Code)
+	if rec := env.doBearer(http.MethodGet, "/api/v1/api-tokens", writeRaw, ""); rec.Code != http.StatusOK {
+		t.Errorf("write token list tokens = %d, want 200", rec.Code)
 	}
 
 	// Bearer 优先：有效 bearer + 有效 cookie 时以 bearer 为准，
@@ -258,12 +277,12 @@ func TestTokenScopeEnforcement(t *testing.T) {
 // Session 的跨源变更仍被拒绝（契约：CSRF 只约束 cookie 凭据）。
 func TestBearerTokenSkipsCSRFCheck(t *testing.T) {
 	env := newScopeTestEnv(t)
-	runRaw, _ := createTokenViaAPI(t, env.router, `{"name": "runner", "scopes": ["run"]}`)
+	writeRaw, _ := createTokenViaAPI(t, env.router, `{"name": "writer", "scopes": ["write"]}`)
 
-	// run token + 跨源 Origin + POST：到达 handler（job 缺失 404），
+	// write token + 跨源 Origin + POST：到达 handler（job 缺失 404），
 	// 绝不 403 CSRF。
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/jobs/some/run", nil)
-	req.Header.Set("Authorization", "Bearer "+runRaw)
+	req.Header.Set("Authorization", "Bearer "+writeRaw)
 	req.Header.Set("Origin", "http://evil.example.com")
 	rec := httptest.NewRecorder()
 	env.router.Engine.ServeHTTP(rec, req)
@@ -273,7 +292,7 @@ func TestBearerTokenSkipsCSRFCheck(t *testing.T) {
 
 	// 同源 Bearer 同样放行（对照）。
 	req = httptest.NewRequest(http.MethodPost, "/api/v1/jobs/some/run", nil)
-	req.Header.Set("Authorization", "Bearer "+runRaw)
+	req.Header.Set("Authorization", "Bearer "+writeRaw)
 	req.Header.Set("Origin", "http://example.com")
 	rec = httptest.NewRecorder()
 	env.router.Engine.ServeHTTP(rec, req)

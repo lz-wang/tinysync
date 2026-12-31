@@ -41,21 +41,20 @@ func registerSourceRoutes(group *gin.RouterGroup, svc *source.Service, jobs *job
 			return nil
 		}
 	}
-	// 权限矩阵：查询 read；创建 / 更新 / 删除 / test / inspect（会以
-	// secret 主动访问远端）admin。
+	// 修改配置和使用凭据主动测试远端都需要读写权限。
 	group.GET("/sources", requireScope(auth.ScopeRead), h.list)
-	group.POST("/sources", requireScope(auth.ScopeAdmin), h.create)
+	group.POST("/sources", requireScope(auth.ScopeWrite), h.create)
 	group.GET("/sources/:id", requireScope(auth.ScopeRead), h.get)
-	group.PATCH("/sources/:id", requireScope(auth.ScopeAdmin), h.update)
-	group.DELETE("/sources/:id", requireScope(auth.ScopeAdmin), h.delete)
-	group.POST("/sources/:id/test", requireScope(auth.ScopeAdmin), h.test)
-	group.POST("/sources/check", requireScope(auth.ScopeAdmin), h.check)
+	group.PATCH("/sources/:id", requireScope(auth.ScopeWrite), h.update)
+	group.DELETE("/sources/:id", requireScope(auth.ScopeWrite), h.delete)
+	group.POST("/sources/:id/test", requireScope(auth.ScopeWrite), h.test)
+	group.POST("/sources/check", requireScope(auth.ScopeWrite), h.check)
 	// 提升为凭据：把已存内联私钥转存为命名凭据并改写引用（私钥不
 	// 经手前端），编排凭据服务与源更新。
-	group.POST("/sources/:id/promote-credential", requireScope(auth.ScopeAdmin), h.promote)
+	group.POST("/sources/:id/promote-credential", requireScope(auth.ScopeWrite), h.promote)
 	// inspect 必须先于 :id 路由注册意图上无冲突（gin 的静态段优先），
 	// 显式声明不持久化的创建前预览端点。
-	group.POST("/sources/inspect", requireScope(auth.ScopeAdmin), h.inspect)
+	group.POST("/sources/inspect", requireScope(auth.ScopeWrite), h.inspect)
 }
 
 // sourceHandlers 是 Source 端点的 handler 集合。

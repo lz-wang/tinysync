@@ -14,13 +14,16 @@
 
 ## API 接入
 
-点击侧栏底部的头像，在「API 令牌」中创建令牌，完整令牌只显示一次，可设置有效期并随时撤销。脚本通过 `Authorization: Bearer <令牌>` 访问 REST API。
+点击侧栏底部的头像，打开「API 令牌」，点击「创建令牌」。默认权限为「只读」。过期时间留空表示永不过期。创建后请立即保存完整令牌，关闭弹窗后无法再次查看。
 
-| 权限 | 能力 |
-| --- | --- |
-| `read` | 查询同步源、任务、运行记录与文件，下载文件 |
-| `run` | 手动触发任务，不包含查询权限 |
-| `admin` | 全部权限，包括修改配置与管理令牌 |
+| 权限 | API 创建请求中的 `scopes` | 能力 |
+| --- | --- | --- |
+| 只读 | `["read"]` | 查询同步源、任务、运行记录、镜像和共享，浏览和下载文件 |
+| 读写 | `["write"]` | 包含只读权限，还能启动和取消任务、修改配置、管理凭据、共享和 API 令牌 |
+
+读取凭据列表、服务器设置和通知配置也需要读写权限。可随时撤销令牌。要更改权限，请创建新令牌，更新脚本后撤销原令牌。
+
+脚本通过 `Authorization: Bearer <令牌>` 访问 REST API。
 
 ```bash
 curl -H "Authorization: Bearer $TINYSYNC_TOKEN" \
@@ -37,7 +40,7 @@ curl -H "Authorization: Bearer $TINYSYNC_TOKEN" \
 
 ## 创建镜像任务
 
-`POST /api/v1/jobs` 用 `kind` 区分文件任务（`file`）和镜像任务（`oci`）。下面的示例需要 `admin` 权限和名为 `my-registry` 的 [primary 配置](sync.md)。省略 `platforms` 时同步全部平台。
+`POST /api/v1/jobs` 用 `kind` 区分文件任务（`file`）和镜像任务（`oci`）。下面的示例需要读写权限（`write`）和名为 `my-registry` 的 [primary 配置](sync.md)。省略 `platforms` 时同步全部平台。
 
 ```bash
 curl -X POST -H "Authorization: Bearer $TINYSYNC_TOKEN" \

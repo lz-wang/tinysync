@@ -10,11 +10,10 @@ import (
 	"tinysync/internal/auth"
 )
 
-// registerAPITokenRoutes 注册 API Token 管理端点：全部要求 admin
-// scope。
+// registerAPITokenRoutes 注册令牌管理端点。查看令牌列表也需要读写权限。
 func registerAPITokenRoutes(group *gin.RouterGroup, svc *auth.Service) {
 	h := &tokenHandlers{svc: svc}
-	g := group.Group("/api-tokens", requireScope(auth.ScopeAdmin))
+	g := group.Group("/api-tokens", requireScope(auth.ScopeWrite))
 	{
 		g.GET("", h.list)
 		g.POST("", h.create)

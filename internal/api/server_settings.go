@@ -14,7 +14,7 @@ func registerServerSettingsRoutes(group *gin.RouterGroup, store *serversettings.
 	if store == nil {
 		return
 	}
-	group.GET("/settings", requireScope(auth.ScopeAdmin), func(c *gin.Context) {
+	group.GET("/settings", requireScope(auth.ScopeWrite), func(c *gin.Context) {
 		settings, err := store.Get(c.Request.Context())
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "读取服务器信息失败"})
@@ -22,7 +22,7 @@ func registerServerSettingsRoutes(group *gin.RouterGroup, store *serversettings.
 		}
 		c.JSON(http.StatusOK, settings)
 	})
-	group.PATCH("/settings", requireScope(auth.ScopeAdmin), func(c *gin.Context) {
+	group.PATCH("/settings", requireScope(auth.ScopeWrite), func(c *gin.Context) {
 		var patch serversettings.Patch
 		if !strictBind(c, &patch) {
 			return

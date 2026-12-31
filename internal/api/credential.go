@@ -11,20 +11,18 @@ import (
 	"tinysync/internal/credential"
 )
 
-// registerCredentialRoutes 注册凭据管理端点。凭据是管理面资源：读取
-// 同样要求 admin——公钥指纹与引用关系也属于敏感管理信息，run-only
-// 与 read scope token 一律不可见。svc 为 nil 时跳过注册（依赖缺失时
-// 由未知路径 404 兜底）。
+// registerCredentialRoutes 注册凭据管理端点。公钥指纹与引用关系属于
+// 敏感管理信息，读取凭据也需要读写权限。
 func registerCredentialRoutes(group *gin.RouterGroup, svc *credential.Service, refs credential.ReferenceIndex) {
 	if svc == nil {
 		return
 	}
 	h := &credentialHandlers{svc: svc, refs: refs}
-	group.GET("/credentials", requireScope(auth.ScopeAdmin), h.list)
-	group.POST("/credentials", requireScope(auth.ScopeAdmin), h.create)
-	group.GET("/credentials/:id", requireScope(auth.ScopeAdmin), h.get)
-	group.PATCH("/credentials/:id", requireScope(auth.ScopeAdmin), h.update)
-	group.DELETE("/credentials/:id", requireScope(auth.ScopeAdmin), h.delete)
+	group.GET("/credentials", requireScope(auth.ScopeWrite), h.list)
+	group.POST("/credentials", requireScope(auth.ScopeWrite), h.create)
+	group.GET("/credentials/:id", requireScope(auth.ScopeWrite), h.get)
+	group.PATCH("/credentials/:id", requireScope(auth.ScopeWrite), h.update)
+	group.DELETE("/credentials/:id", requireScope(auth.ScopeWrite), h.delete)
 }
 
 // credentialHandlers 是凭据端点的 handler 集合。

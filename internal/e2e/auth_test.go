@@ -186,7 +186,7 @@ func TestAuthE2ESessionLifecycle(t *testing.T) {
 	loginViaAPI(t, router, "rotated-e2e-password")
 }
 
-// scope 边界：read / run / admin token 对真实 Runner 的权限矩阵，
+// scope 边界：read / write token 对真实 Runner 的权限矩阵，
 // 撤销与过期立即生效，raw token 不落库。
 func TestAuthE2ETokenScopes(t *testing.T) {
 	remote := protocolFixtures()[0].fixture(t)
@@ -213,8 +213,7 @@ func TestAuthE2ETokenScopes(t *testing.T) {
 	}
 
 	readRaw := createToken(t, "reader", `["read"]`)
-	runRaw := createToken(t, "runner", `["run"]`)
-	adminRaw := createToken(t, "chief", `["admin"]`)
+	writeRaw := createToken(t, "writer", `["write"]`)
 
 	// read：查询允许；run / 管理动作 403。
 	if rec := doRaw(t, e.router, http.MethodGet, "/api/v1/sources", "", bearer(readRaw)); rec.Code != http.StatusOK {
@@ -227,25 +226,15 @@ func TestAuthE2ETokenScopes(t *testing.T) {
 		t.Errorf("read share = %d, want 403", rec.Code)
 	}
 
-	// run：真实触发允许（202）；read 403。
-	if rec := doRaw(t, e.router, http.MethodPost, "/api/v1/jobs/"+e.job.ID+"/run", "", bearer(runRaw)); rec.Code != http.StatusAccepted {
-		t.Errorf("run token run = %d, want 202", rec.Code)
+	// 读写令牌可以触发真实运行、查询同步源和查看令牌列表。
+	if rec := doRaw(t, e.router, http.MethodPost, "/api/v1/jobs/"+e.job.ID+"/run", "", bearer(writeRaw)); rec.Code != http.StatusAccepted {
+		t.Errorf("write token run = %d, want 202", rec.Code)
 	}
-	if rec := doRaw(t, e.router, http.MethodGet, "/api/v1/sources", "", bearer(runRaw)); rec.Code != http.StatusForbidden {
-		t.Errorf("run GET sources = %d, want 403", rec.Code)
+	if rec := doRaw(t, e.router, http.MethodGet, "/api/v1/sources", "", bearer(writeRaw)); rec.Code != http.StatusOK {
+		t.Errorf("write GET sources = %d, want 200", rec.Code)
 	}
-	// HEAD 下载与 GET 同为 read scope：run-only token 不得借 HEAD
-	// 探测文件元信息（回归：HEAD 曾遗漏 requireScope）。
-	if rec := doRaw(t, e.router, http.MethodHead, "/api/v1/jobs/"+e.job.ID+"/files/download?path=/", "", bearer(runRaw)); rec.Code != http.StatusForbidden {
-		t.Errorf("run token HEAD download = %d, want 403", rec.Code)
-	}
-
-	// admin：read + run + token 管理。
-	if rec := doRaw(t, e.router, http.MethodGet, "/api/v1/sources", "", bearer(adminRaw)); rec.Code != http.StatusOK {
-		t.Errorf("admin GET sources = %d, want 200", rec.Code)
-	}
-	if rec := doRaw(t, e.router, http.MethodGet, "/api/v1/api-tokens", "", bearer(adminRaw)); rec.Code != http.StatusOK {
-		t.Errorf("admin GET tokens = %d, want 200", rec.Code)
+	if rec := doRaw(t, e.router, http.MethodGet, "/api/v1/api-tokens", "", bearer(writeRaw)); rec.Code != http.StatusOK {
+		t.Errorf("write GET tokens = %d, want 200", rec.Code)
 	}
 
 	// 撤销立即失效。
@@ -263,16 +252,16 @@ func TestAuthE2ETokenScopes(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil {
 		t.Fatalf("decode tokens list: %v", err)
 	}
-	runTokenID := ""
+	writeTokenID := ""
 	for _, token := range list.APITokens {
-		if token.Name == "runner" {
-			runTokenID = token.ID
+		if token.Name == "writer" {
+			writeTokenID = token.ID
 		}
 	}
-	if rec = e.doJSON(http.MethodPost, "/api/v1/api-tokens/"+runTokenID+"/revoke", ""); rec.Code != http.StatusNoContent {
-		t.Fatalf("revoke runner = %d, want 204", rec.Code)
+	if rec = e.doJSON(http.MethodPost, "/api/v1/api-tokens/"+writeTokenID+"/revoke", ""); rec.Code != http.StatusNoContent {
+		t.Fatalf("revoke writer = %d, want 204", rec.Code)
 	}
-	if rec = doRaw(t, e.router, http.MethodPost, "/api/v1/jobs/"+e.job.ID+"/run", "", bearer(runRaw)); rec.Code != http.StatusUnauthorized {
+	if rec = doRaw(t, e.router, http.MethodPost, "/api/v1/jobs/"+e.job.ID+"/run", "", bearer(writeRaw)); rec.Code != http.StatusUnauthorized {
 		t.Errorf("revoked token run = %d, want 401", rec.Code)
 	}
 
@@ -296,7 +285,7 @@ func TestAuthE2ETokenScopes(t *testing.T) {
 
 	// raw token 不出现在 list 响应与数据库文本列。
 	rec = e.doJSON(http.MethodGet, "/api/v1/api-tokens", "")
-	if strings.Contains(rec.Body.String(), strings.TrimPrefix(runRaw, "ts_")) {
+	if strings.Contains(rec.Body.String(), strings.TrimPrefix(writeRaw, "ts_")) {
 		t.Error("token list leaks raw secret")
 	}
 	rows, err := e.db.QueryContext(context.Background(),
@@ -311,7 +300,7 @@ func TestAuthE2ETokenScopes(t *testing.T) {
 			t.Fatalf("scan token row: %v", err)
 		}
 		for _, col := range []string{name, prefix, scopes} {
-			if strings.Contains(col, strings.TrimPrefix(runRaw, "ts_")) {
+			if strings.Contains(col, strings.TrimPrefix(writeRaw, "ts_")) {
 				t.Errorf("db column %q leaks raw secret", col)
 			}
 		}
@@ -401,9 +390,9 @@ func TestAuthE2ERestartPersistence(t *testing.T) {
 		t.Errorf("session after restart = %d, want 200", rec.Code)
 	}
 
-	// token 状态恢复：用始终注册的 /api/v1/api-tokens（admin 端点）
+	// token 状态恢复：用始终注册的 /api/v1/api-tokens（读写端点）
 	// 区分——撤销的 token 认证失败 401；未撤销的通过认证、因 scope
-	// 不足（read < admin）403。
+	// 不足（read < write）403。
 	for name, raw := range map[string]string{"revoked": revokedRaw, "live": liveRaw} {
 		req := httptest.NewRequest(http.MethodGet, "/api/v1/api-tokens", nil)
 		req.Header.Set("Authorization", "Bearer "+raw)
@@ -419,7 +408,7 @@ func TestAuthE2ERestartPersistence(t *testing.T) {
 }
 
 // 受保护路由 scope 矩阵：对全部 /api/v1 受保护 method/path 逐一断言
-// 匿名 401、read / run / admin 的 403 边界与 Web-Session-only 路由对
+// 匿名 401、read / write 的 403 边界与 Web-Session-only 路由对
 // Bearer 的拒绝；矩阵与 Gin 注册表双向核对——新受保护路由漏配 scope
 // 或平行路由（如 GET ↔ HEAD）漂移时会直接失败。
 func TestAuthE2EProtectedScopeMatrix(t *testing.T) {
@@ -443,43 +432,43 @@ func TestAuthE2EProtectedScopeMatrix(t *testing.T) {
 	const missingID = "matrix_missing"
 	routes := []matrixRoute{
 		{http.MethodGet, "/api/v1/sources", auth.ScopeRead, ""},
-		{http.MethodPost, "/api/v1/sources", auth.ScopeAdmin, "{}"},
+		{http.MethodPost, "/api/v1/sources", auth.ScopeWrite, "{}"},
 		{http.MethodGet, "/api/v1/sources/:id", auth.ScopeRead, ""},
-		{http.MethodPatch, "/api/v1/sources/:id", auth.ScopeAdmin, "{}"},
-		{http.MethodDelete, "/api/v1/sources/:id", auth.ScopeAdmin, ""},
-		{http.MethodPost, "/api/v1/sources/:id/test", auth.ScopeAdmin, "{}"},
-		{http.MethodPost, "/api/v1/sources/check", auth.ScopeAdmin, "{}"},
-		{http.MethodPost, "/api/v1/sources/:id/promote-credential", auth.ScopeAdmin, "{}"},
-		{http.MethodPost, "/api/v1/sources/inspect", auth.ScopeAdmin, "{}"},
+		{http.MethodPatch, "/api/v1/sources/:id", auth.ScopeWrite, "{}"},
+		{http.MethodDelete, "/api/v1/sources/:id", auth.ScopeWrite, ""},
+		{http.MethodPost, "/api/v1/sources/:id/test", auth.ScopeWrite, "{}"},
+		{http.MethodPost, "/api/v1/sources/check", auth.ScopeWrite, "{}"},
+		{http.MethodPost, "/api/v1/sources/:id/promote-credential", auth.ScopeWrite, "{}"},
+		{http.MethodPost, "/api/v1/sources/inspect", auth.ScopeWrite, "{}"},
 		{http.MethodGet, "/api/v1/sources/:id/files", auth.ScopeRead, ""},
 		{http.MethodGet, "/api/v1/sources/:id/files/stat", auth.ScopeRead, ""},
 		{http.MethodGet, "/api/v1/sources/:id/files/download", auth.ScopeRead, ""},
-		{http.MethodPost, "/api/v1/sources/:id/directories", auth.ScopeAdmin, "{}"},
+		{http.MethodPost, "/api/v1/sources/:id/directories", auth.ScopeWrite, "{}"},
 		{http.MethodGet, "/api/v1/jobs", auth.ScopeRead, ""},
-		{http.MethodGet, "/api/v1/jobs/local-directories", auth.ScopeAdmin, ""},
-		{http.MethodPost, "/api/v1/jobs/local-directories", auth.ScopeAdmin, "{}"},
-		{http.MethodPost, "/api/v1/jobs", auth.ScopeAdmin, "{}"},
+		{http.MethodGet, "/api/v1/jobs/local-directories", auth.ScopeWrite, ""},
+		{http.MethodPost, "/api/v1/jobs/local-directories", auth.ScopeWrite, "{}"},
+		{http.MethodPost, "/api/v1/jobs", auth.ScopeWrite, "{}"},
 		{http.MethodGet, "/api/v1/jobs/:id", auth.ScopeRead, ""},
-		{http.MethodPatch, "/api/v1/jobs/:id", auth.ScopeAdmin, "{}"},
-		{http.MethodDelete, "/api/v1/jobs/:id", auth.ScopeAdmin, ""},
-		{http.MethodPost, "/api/v1/jobs/:id/run", auth.ScopeRun, ""},
+		{http.MethodPatch, "/api/v1/jobs/:id", auth.ScopeWrite, "{}"},
+		{http.MethodDelete, "/api/v1/jobs/:id", auth.ScopeWrite, ""},
+		{http.MethodPost, "/api/v1/jobs/:id/run", auth.ScopeWrite, ""},
 		{http.MethodGet, "/api/v1/jobs/:id/status", auth.ScopeRead, ""},
 		{http.MethodGet, "/api/v1/runs", auth.ScopeRead, ""},
 		{http.MethodGet, "/api/v1/runs/:id", auth.ScopeRead, ""},
 		{http.MethodGet, "/api/v1/runs/:id/items", auth.ScopeRead, ""},
-		{http.MethodPost, "/api/v1/runs/:id/cancel", auth.ScopeRun, ""},
+		{http.MethodPost, "/api/v1/runs/:id/cancel", auth.ScopeWrite, ""},
 		{http.MethodGet, "/api/v1/jobs/:id/files", auth.ScopeRead, ""},
 		{http.MethodGet, "/api/v1/jobs/:id/files/stat", auth.ScopeRead, ""},
 		{http.MethodGet, "/api/v1/jobs/:id/files/download", auth.ScopeRead, ""},
 		// HEAD 与 GET download 同为 read：响应头即文件元信息。
 		{http.MethodHead, "/api/v1/jobs/:id/files/download", auth.ScopeRead, ""},
 		{http.MethodGet, "/api/v1/shares", auth.ScopeRead, ""},
-		{http.MethodPost, "/api/v1/shares", auth.ScopeAdmin, "{}"},
-		{http.MethodPatch, "/api/v1/shares/:id", auth.ScopeAdmin, "{}"},
-		{http.MethodDelete, "/api/v1/shares/:id", auth.ScopeAdmin, ""},
-		{http.MethodGet, "/api/v1/api-tokens", auth.ScopeAdmin, ""},
-		{http.MethodPost, "/api/v1/api-tokens", auth.ScopeAdmin, "{}"},
-		{http.MethodPost, "/api/v1/api-tokens/:id/revoke", auth.ScopeAdmin, ""},
+		{http.MethodPost, "/api/v1/shares", auth.ScopeWrite, "{}"},
+		{http.MethodPatch, "/api/v1/shares/:id", auth.ScopeWrite, "{}"},
+		{http.MethodDelete, "/api/v1/shares/:id", auth.ScopeWrite, ""},
+		{http.MethodGet, "/api/v1/api-tokens", auth.ScopeWrite, ""},
+		{http.MethodPost, "/api/v1/api-tokens", auth.ScopeWrite, "{}"},
+		{http.MethodPost, "/api/v1/api-tokens/:id/revoke", auth.ScopeWrite, ""},
 		{http.MethodGet, "/api/v1/auth/session", "", ""},
 		{http.MethodPost, "/api/v1/auth/logout", "", ""},
 		{http.MethodGet, "/api/v1/auth/profile", "", ""},
@@ -533,8 +522,7 @@ func TestAuthE2EProtectedScopeMatrix(t *testing.T) {
 		return body.RawToken
 	}
 	readRaw := createToken(t, "matrix-reader", `["read"]`)
-	runRaw := createToken(t, "matrix-runner", `["run"]`)
-	adminRaw := createToken(t, "matrix-chief", `["admin"]`)
+	writeRaw := createToken(t, "matrix-writer", `["write"]`)
 
 	type principal struct {
 		name   string
@@ -543,8 +531,7 @@ func TestAuthE2EProtectedScopeMatrix(t *testing.T) {
 	principals := []principal{
 		{"anonymous", ""},
 		{"read", readRaw},
-		{"run", runRaw},
-		{"admin", adminRaw},
+		{"write", writeRaw},
 	}
 
 	for _, row := range routes {
@@ -567,8 +554,8 @@ func TestAuthE2EProtectedScopeMatrix(t *testing.T) {
 				if rec.Code != http.StatusUnauthorized {
 					t.Errorf("%s %s as %s bearer = %d, want 401", row.method, requestPath, p.name, rec.Code)
 				}
-			case p.name == "admin" || p.name == string(row.scope):
-				// scope 匹配（admin 蕴含一切）：到达 handler，任何
+			case p.name == "write" || p.name == string(row.scope):
+				// scope 匹配（write 包含 read）：到达 handler，任何
 				// handler 产生状态码都可，唯独不允许认证/授权拦截。
 				if rec.Code == http.StatusUnauthorized || rec.Code == http.StatusForbidden {
 					t.Errorf("%s %s as %s = %d, want handler reached (not 401/403)", row.method, requestPath, p.name, rec.Code)

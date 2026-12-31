@@ -27,7 +27,7 @@ func TestCreateAPIToken(t *testing.T) {
 	expires := now.Add(30 * 24 * time.Hour)
 	token, raw := createToken(t, svc, CreateAPITokenInput{
 		Name:      "automation",
-		Scopes:    []Scope{ScopeRun, ScopeRead, ScopeRun}, // 乱序 + 重复
+		Scopes:    []Scope{ScopeWrite, ScopeRead, ScopeWrite},
 		ExpiresAt: &expires,
 	})
 
@@ -45,9 +45,8 @@ func TestCreateAPIToken(t *testing.T) {
 	if token.ID == "" || !strings.HasPrefix(token.ID, "tok_") {
 		t.Errorf("token id = %q, want tok_ prefix", token.ID)
 	}
-	// scope 规范化：排序去重。
-	if len(token.Scopes) != 2 || token.Scopes[0] != ScopeRead || token.Scopes[1] != ScopeRun {
-		t.Errorf("scopes = %v, want normalized [read run]", token.Scopes)
+	if len(token.Scopes) != 1 || token.Scopes[0] != ScopeWrite {
+		t.Errorf("scopes = %v, want normalized [write]", token.Scopes)
 	}
 	if token.ExpiresAt == nil || !token.ExpiresAt.Equal(expires) {
 		t.Errorf("expires_at = %v, want %v", token.ExpiresAt, expires)
@@ -104,7 +103,7 @@ func TestAuthenticateAPIToken(t *testing.T) {
 	expires := now.Add(time.Hour)
 	token, raw := createToken(t, svc, CreateAPITokenInput{
 		Name:      "automation",
-		Scopes:    []Scope{ScopeRead, ScopeRun},
+		Scopes:    []Scope{ScopeRead},
 		ExpiresAt: &expires,
 	})
 
@@ -116,7 +115,7 @@ func TestAuthenticateAPIToken(t *testing.T) {
 	if principal.Kind != PrincipalKindAPIToken || principal.SubjectID != token.ID {
 		t.Errorf("principal = %+v, want api_token/%s", principal, token.ID)
 	}
-	if len(principal.Scopes) != 2 {
+	if len(principal.Scopes) != 1 || principal.Scopes[0] != ScopeRead {
 		t.Errorf("principal scopes = %v, want token scopes", principal.Scopes)
 	}
 	if got.ID != token.ID {
@@ -157,29 +156,19 @@ func TestAuthenticateAPIToken(t *testing.T) {
 	}
 }
 
-// admin token 的 principal 通过 Authorize 获得全部权限。
-func TestAdminTokenImpliesAllScopes(t *testing.T) {
+func TestWriteTokenIncludesRead(t *testing.T) {
 	svc := NewService(newFakeRepo())
 	_, raw := createToken(t, svc, CreateAPITokenInput{
-		Name:   "admin",
-		Scopes: []Scope{ScopeAdmin},
+		Name:   "writer",
+		Scopes: []Scope{ScopeWrite},
 	})
 	principal, _, err := svc.AuthenticateAPIToken(context.Background(), raw)
 	if err != nil {
 		t.Fatalf("AuthenticateAPIToken: %v", err)
 	}
-	for _, required := range []Scope{ScopeRead, ScopeRun, ScopeAdmin} {
+	for _, required := range []Scope{ScopeRead, ScopeWrite} {
 		if !Authorize(principal, required) {
-			t.Errorf("admin token lacks scope %s", required)
+			t.Errorf("write token lacks scope %s", required)
 		}
-	}
-	// run-only token 不具备 read（scope 语义回归）。
-	_, runRaw := createToken(t, svc, CreateAPITokenInput{Name: "runner", Scopes: []Scope{ScopeRun}})
-	runPrincipal, _, err := svc.AuthenticateAPIToken(context.Background(), runRaw)
-	if err != nil {
-		t.Fatalf("AuthenticateAPIToken: %v", err)
-	}
-	if Authorize(runPrincipal, ScopeRead) {
-		t.Error("run token granted read, want deny")
 	}
 }

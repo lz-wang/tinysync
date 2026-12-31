@@ -1093,8 +1093,8 @@ export function sharedFileURL(slug: string, path: string): string {
 
 // ===== API Token 管理（v0.7）=====
 
-// APITokenScope 是 token 的授权 scope；admin 蕴含 read + run。
-export type APITokenScope = 'read' | 'run' | 'admin'
+// write 包含 read。创建令牌时默认选择 read。
+export type APITokenScope = 'read' | 'write'
 
 // APITokenResponse 是 API Token 元数据：raw token 与 hash 不在此列。
 // 可空时刻输出空串（expires_at 空 = 永不过期、last_used_at 空 =

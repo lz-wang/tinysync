@@ -7,34 +7,22 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 )
 
-// Scope 是 API Token 的授权范围。语义冻结：admin ⇒ read + run；
-// run ⇏ read；read ⇏ run。
+// Scope 是 API 令牌的权限。读写权限包含只读权限。
 type Scope string
 
 const (
-	// ScopeRead 允许查询 Source / Job / Run / File / Share
-	// metadata 并下载文件。
+	// ScopeRead 允许查询同步数据和下载文件。
 	ScopeRead Scope = "read"
-	// ScopeRun 允许手动触发 Job。
-	ScopeRun Scope = "run"
-	// ScopeAdmin 拥有全部权限（read + run + 配置修改 + Token 管理）。
-	ScopeAdmin Scope = "admin"
+	// ScopeWrite 还允许控制任务、修改配置和管理令牌。
+	ScopeWrite Scope = "write"
 )
-
-// scopes 是全部合法 scope；新增 scope 必须先修订实现契约文档。
-var scopes = map[Scope]bool{
-	ScopeRead:  true,
-	ScopeRun:   true,
-	ScopeAdmin: true,
-}
 
 // Valid 报告 scope 是否为已定义的合法值。
 func (s Scope) Valid() bool {
-	return scopes[s]
+	return s == ScopeRead || s == ScopeWrite
 }
 
 // PrincipalKind 是 principal 的凭据来源。
@@ -50,9 +38,7 @@ const (
 // AdminSubject 是唯一管理身份，逻辑上固定，不提供 username 配置。
 const AdminSubject = "admin"
 
-// Principal 是认证后的主体：HTTP middleware 与应用服务之间的授权
-// 载体。Web Session 的 principal 即 admin（scopes 为 read + run +
-// admin）；API Token 的 principal 携带 token 自身 scopes。
+// Principal 是认证后的主体。管理员会话具有读写权限，API 令牌使用自身权限。
 type Principal struct {
 	Kind      PrincipalKind
 	SubjectID string
@@ -118,9 +104,7 @@ func (t APIToken) Active(now time.Time) bool {
 	return !t.Revoked() && !t.Expired(now)
 }
 
-// MarshalScopes 把 scope 集合序列化为存储格式：排序去重后的 JSON
-// 数组，保证同一集合的存储表示唯一。含未知 scope 时返回
-// ErrInvalidInput。
+// MarshalScopes 将规范化后的权限保存为 JSON 数组。
 func MarshalScopes(scopesIn []Scope) (string, error) {
 	normalized, err := NormalizeScopes(scopesIn)
 	if err != nil {
@@ -133,38 +117,28 @@ func MarshalScopes(scopesIn []Scope) (string, error) {
 	return string(data), nil
 }
 
-// UnmarshalScopes 从存储格式还原 scope 集合；存储值损坏或含未知
-// scope 返回 ErrInvalidInput。
+// UnmarshalScopes 对存储的权限执行与创建令牌相同的校验。
 func UnmarshalScopes(raw string) ([]Scope, error) {
 	var list []Scope
 	if err := json.Unmarshal([]byte(raw), &list); err != nil {
 		return nil, fmt.Errorf("%w: parse scopes %q: %v", ErrInvalidInput, raw, err)
 	}
-	for _, s := range list {
-		if !s.Valid() {
-			return nil, fmt.Errorf("%w: unknown scope %q", ErrInvalidInput, s)
-		}
-	}
-	return list, nil
+	return NormalizeScopes(list)
 }
 
-// NormalizeScopes 校验并规范化 scope 集合：拒绝未知与空集合，
-// 排序去重。API Token 创建入口必须先经此规范化再持久化。
+// NormalizeScopes 拒绝空集合和未知权限。write 已包含 read，只保留最高权限。
 func NormalizeScopes(scopesIn []Scope) ([]Scope, error) {
 	if len(scopesIn) == 0 {
 		return nil, fmt.Errorf("%w: scopes must not be empty", ErrInvalidInput)
 	}
-	seen := make(map[Scope]bool, len(scopesIn))
-	normalized := make([]Scope, 0, len(scopesIn))
+	scope := ScopeRead
 	for _, s := range scopesIn {
 		if !s.Valid() {
 			return nil, fmt.Errorf("%w: unknown scope %q", ErrInvalidInput, s)
 		}
-		if !seen[s] {
-			seen[s] = true
-			normalized = append(normalized, s)
+		if s == ScopeWrite {
+			scope = ScopeWrite
 		}
 	}
-	slices.Sort(normalized)
-	return normalized, nil
+	return []Scope{scope}, nil
 }

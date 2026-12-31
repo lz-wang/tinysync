@@ -2,7 +2,14 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { type ShareResponse, deleteShare, listShares, listAPITokens, shareEntryURL } from '../api'
+import {
+    type ShareResponse,
+    createAPIToken,
+    deleteShare,
+    listShares,
+    listAPITokens,
+    shareEntryURL,
+} from '../api'
 import { ToastProvider } from '../app/toast'
 import SharesPage from './SharesPage'
 import TokensPage from './TokensPage'
@@ -12,6 +19,7 @@ vi.mock(import('../api'), async importOriginal => ({
     listShares: vi.fn<typeof listShares>(),
     deleteShare: vi.fn<typeof deleteShare>(),
     listAPITokens: vi.fn<typeof listAPITokens>(),
+    createAPIToken: vi.fn<typeof createAPIToken>(),
 }))
 
 afterEach(() => {
@@ -84,7 +92,7 @@ it('令牌按前缀搜索，已撤销令牌仅保留详情入口', async () => {
             id: '2',
             name: '归档',
             prefix: 'ts_beta',
-            scopes: ['run'],
+            scopes: ['write'],
             created_at: '',
             last_used_at: '',
             expires_at: '',
@@ -96,11 +104,43 @@ it('令牌按前缀搜索，已撤销令牌仅保留详情入口', async () => {
             <TokensPage />
         </ToastProvider>,
     )
-    fireEvent.change(await screen.findByRole('searchbox'), { target: { value: 'TS_BETA' } })
+    const search = await screen.findByRole('searchbox')
+    expect(screen.getByText('只读')).toBeTruthy()
+    expect(screen.getByText('读写')).toBeTruthy()
+    fireEvent.change(search, { target: { value: 'TS_BETA' } })
     expect(screen.queryByText('监控')).toBeNull()
     click('更多操作 归档')
     const menu = within(await screen.findByRole('menu'))
     expect(menu.queryByText('撤销令牌')).toBeNull()
     fireEvent.click(menu.getByText('查看详情'))
     await waitFor(() => expect(screen.getByRole('dialog').textContent).toContain('撤销时间'))
+})
+
+it('创建令牌只提供只读和读写，重新打开时默认只读', async () => {
+    vi.mocked(listAPITokens).mockResolvedValue([])
+    vi.mocked(createAPIToken).mockRejectedValue(new Error('创建失败'))
+    render(
+        <ToastProvider>
+            <TokensPage />
+        </ToastProvider>,
+    )
+    await screen.findByText('暂无 API 令牌')
+    click('创建令牌')
+    const group = within(await screen.findByRole('radiogroup', { name: '令牌权限' }))
+    expect(group.getAllByRole('radio')).toHaveLength(2)
+    expect(group.getByRole('radio', { name: /只读/, checked: true })).toBeTruthy()
+    fireEvent.click(group.getByRole('radio', { name: /读写/ }))
+    expect(group.getByRole('radio', { name: /只读/, checked: false })).toBeTruthy()
+    fireEvent.change(screen.getByRole('textbox', { name: /名称/ }), { target: { value: '同步' } })
+    click('创建')
+    await screen.findByText('创建失败')
+    expect(createAPIToken).toHaveBeenCalledWith({ name: '同步', scopes: ['write'] })
+    click('取消')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    click('创建令牌')
+    expect(await screen.findByRole('radio', { name: /只读/, checked: true })).toBeTruthy()
+    fireEvent.change(screen.getByRole('textbox', { name: /名称/ }), { target: { value: '查询' } })
+    click('创建')
+    await screen.findByText('创建失败')
+    expect(createAPIToken).toHaveBeenCalledWith({ name: '查询', scopes: ['read'] })
 })

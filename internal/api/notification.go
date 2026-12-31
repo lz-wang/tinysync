@@ -12,19 +12,17 @@ import (
 	"tinysync/internal/notification"
 )
 
-// registerNotificationRoutes 注册通知配置端点。通知配置是
-// 管理面资源：读取与写入都要求 admin——渠道参数与 secret 状态属于
-// 敏感管理信息，read / run scope token 一律不可见。svc 为 nil 时跳过
-// 注册（依赖缺失时由未知路径 404 兜底）。
+// registerNotificationRoutes 注册通知配置端点。渠道参数与密钥状态属于
+// 敏感管理信息，读取通知配置也需要读写权限。
 func registerNotificationRoutes(group *gin.RouterGroup, svc *notification.Service, dispatcher *notification.Dispatcher) {
 	if svc == nil {
 		return
 	}
 	h := &notificationHandlers{svc: svc, dispatcher: dispatcher}
-	group.GET("/notifications/settings", requireScope(auth.ScopeAdmin), h.get)
-	group.PATCH("/notifications/settings", requireScope(auth.ScopeAdmin), h.update)
-	group.POST("/notifications/test/pushover", requireScope(auth.ScopeAdmin), h.testPushover)
-	group.POST("/notifications/test/email", requireScope(auth.ScopeAdmin), h.testEmail)
+	group.GET("/notifications/settings", requireScope(auth.ScopeWrite), h.get)
+	group.PATCH("/notifications/settings", requireScope(auth.ScopeWrite), h.update)
+	group.POST("/notifications/test/pushover", requireScope(auth.ScopeWrite), h.testPushover)
+	group.POST("/notifications/test/email", requireScope(auth.ScopeWrite), h.testEmail)
 }
 
 // notificationHandlers 是通知端点的 handler 集合。
