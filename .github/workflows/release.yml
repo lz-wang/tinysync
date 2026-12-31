@@ -2,9 +2,7 @@ name: Release and Notify
 
 # Release = 发布"一个已经明确版本号的不可变 Git tag"。
 # 只由 tag push 或手动指定已有 tag 触发；普通 main push 永远不会走到这里。
-# 不使用 Actions Artifact：publish 在单一 Ubuntu runner 上一次性
-# cross-build 六平台（CGO_ENABLED=0），生成发行档后直接发布，
-# 既不跨 job 传输文件，也不把 WebDAV 当 job 间中转站。
+# 仅正式发布使用保留一天的 Artifact。测试和发布使用同一组归档。
 on:
   push:
     tags: ["v*"]
@@ -55,10 +53,12 @@ jobs:
           fi
 
           # 第一阶段只接受稳定版本 vX.Y.Z；预发布需要时再扩展。
-          if [[ ! "${tag}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          if [[ ! "${tag}" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
             echo "Error: release tag must match vX.Y.Z: ${tag}"
             exit 2
           fi
+
+          test "$(git rev-parse "refs/tags/$tag^{commit}")" = "$revision"
 
           # Older tags used Node 24 and npm. Never fall back on a broken pnpm checkout.
           legacy_npm=false
@@ -94,9 +94,7 @@ jobs:
             exit 2
           fi
 
-      # 验证 2：CHANGELOG 必须存在对应版本段，失败立即阻断，
-      # 而不是进入 publish 后才发现。release notes 由 publish 在
-      # tag checkout 上直接提取，不经 Artifact 传递。
+      # 先确认标签包含本版发布说明，避免生成空说明。
       - name: Validate CHANGELOG section
         shell: bash
         env:
@@ -192,9 +190,87 @@ jobs:
     with:
       ref: ${{ needs.prepare.outputs.revision }}
 
+  package:
+    name: Package release archives
+    needs: prepare
+    runs-on: ubuntu-latest
+    outputs:
+      artifact: ${{ steps.package.outputs.artifact }}
+      manifest: ${{ steps.package.outputs.manifest }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.prepare.outputs.revision }}
+
+      - name: Set up Node.js for legacy npm tags
+        if: needs.prepare.outputs.legacy_npm == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Set up pnpm
+        if: needs.prepare.outputs.legacy_npm != 'true'
+        uses: pnpm/action-setup@v6
+        with:
+          package_json_file: web/package.json
+
+      - name: Set up Node.js
+        if: needs.prepare.outputs.legacy_npm != 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.x"
+          check-latest: true
+          cache-dependency-path: go.sum
+
+      - name: Build six platforms at the tested revision
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          make web-ci-install
+          make dist VERSION="$VERSION"
+          bash scripts/release-notes.sh "$VERSION" > release-notes.md
+
+      - name: Checkout workflow tools for older tags
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.workflow_sha }}
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+          path: workflow-tools
+
+      - name: Verify the exact release file set and checksums
+        id: package
+        shell: bash
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          REVISION: ${{ needs.prepare.outputs.revision }}
+        run: |
+          python3 workflow-tools/.github/scripts/release_assets.py dist "$VERSION"
+          echo "manifest=$(sha256sum dist/checksums.txt | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "artifact=tinysync-$REVISION-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ${{ steps.package.outputs.artifact }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+          path: |
+            dist/
+            release-notes.md
+
   smoke:
     name: Smoke ${{ matrix.os }}
-    needs: prepare
+    needs: [prepare, package]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -204,156 +280,68 @@ jobs:
       - uses: actions/checkout@v6
         with:
           ref: ${{ needs.prepare.outputs.revision }}
+          sparse-checkout: scripts
+          persist-credentials: false
 
-      - name: Set up Node.js for legacy npm tags
-        if: needs.prepare.outputs.legacy_npm == 'true'
-        uses: actions/setup-node@v7
+      - uses: actions/download-artifact@v7
         with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: web/package-lock.json
+          name: ${{ needs.package.outputs.artifact }}
 
-      - name: Set up pnpm
-        if: needs.prepare.outputs.legacy_npm != 'true'
-        uses: pnpm/action-setup@v6
-        with:
-          package_json_file: web/package.json
-
-      - name: Set up Node.js
-        if: needs.prepare.outputs.legacy_npm != 'true'
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
-
-      - name: Set up Go
-        uses: actions/setup-go@v7
-        with:
-          go-version: "1.27.x"
-          check-latest: true
-          cache-dependency-path: go.sum
-
-      # 在 Linux 和 Windows 上重新构建并运行程序，验证发布版本注入和启动行为。
-      # publish 另行交叉编译六个目标，包括 macOS 的两个架构。
-      - name: Build native binary
-        shell: bash
-        env:
-          VERSION: ${{ needs.prepare.outputs.version }}
-        run: |
-          make web-ci-install SHELL=bash
-          make build SHELL=bash
-
-      - name: Run native command smoke tests
+      - name: Test the actual release archive
         timeout-minutes: 2
         shell: bash
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
+          MANIFEST: ${{ needs.package.outputs.manifest }}
         run: |
-          binary="./tinysync"
-          if [[ "${RUNNER_OS}" == "Windows" ]]; then binary="./tinysync.exe"; fi
-          bash scripts/smoke.sh "${binary}" "${VERSION}"
+          cd dist
+          echo "$MANIFEST  checksums.txt" | sha256sum -c -
+          sha256sum -c checksums.txt
+          mkdir smoke
+          binary="./smoke/tinysync"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            python -m zipfile -e "tinysync_${VERSION}_windows_amd64.zip" smoke
+            binary+=".exe"
+          else
+            tar -C smoke -xzf "tinysync_${VERSION}_linux_amd64.tar.gz"
+          fi
+          bash ../scripts/smoke.sh "$binary" "$VERSION"
 
   publish:
     permissions:
       contents: write
     name: Publish GitHub Release and WebDAV mirror
-    needs: [prepare, test, integration, hardening, smoke]
+    needs: [prepare, test, integration, hardening, package, smoke]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ needs.prepare.outputs.revision }}
-
-      - name: Set up Node.js for legacy npm tags
-        if: needs.prepare.outputs.legacy_npm == 'true'
-        uses: actions/setup-node@v7
-        with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-
-      - name: Set up pnpm
-        if: needs.prepare.outputs.legacy_npm != 'true'
-        uses: pnpm/action-setup@v6
-        with:
-          package_json_file: web/package.json
-
-      - name: Set up Node.js
-        if: needs.prepare.outputs.legacy_npm != 'true'
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
-
-      - name: Set up Go
-        uses: actions/setup-go@v7
-        with:
-          go-version: "1.27.x"
-          check-latest: true
-          cache-dependency-path: go.sum
-
-      # CGO_ENABLED=0 允许在单一 Ubuntu runner 一次性 cross-build
-      # 六平台并生成发行档 + checksums.txt（Makefile 是打包唯一实现）。
-      - name: Install WebUI dependencies
-        run: make web-ci-install
-
-      - name: Build and package six platforms
-        run: make dist VERSION=${{ needs.prepare.outputs.version }}
-
-      # publish 已 checkout 当前 tag，直接从 CHANGELOG 提取发布说明。
-      - name: Extract release notes
-        shell: bash
-        env:
-          VERSION: ${{ needs.prepare.outputs.version }}
-        run: bash scripts/release-notes.sh "${VERSION}" > release-notes.md
-
-      # 幂等发布：Release 已存在时 upload --clobber + 覆盖 notes，
-      # 否则创建；支持 workflow_dispatch 重跑补救失败的发布。
-      # GitHub Release 含 6 archives + 逐文件 .sha256（Homebrew tap
-      # 与下游校验直接引用）+ checksums.txt（整目录一次性校验）。
-      - name: Verify checksums and the tested tag
-        env:
-          TAG: ${{ needs.prepare.outputs.tag }}
-          REVISION: ${{ needs.prepare.outputs.revision }}
-        run: |
-          git fetch --no-tags origin "refs/tags/$TAG"
-          test "$(git rev-parse 'FETCH_HEAD^{commit}')" = "$REVISION"
-          cd dist
-          test "$(wc -l < checksums.txt)" -eq 6
-          sha256sum -c checksums.txt
-          sha256sum -c ./*.sha256
-
-      - name: Create or update GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.prepare.outputs.tag }}
-        shell: bash
-        run: |
-          assets=(dist/*.tar.gz dist/*.zip dist/*.sha256 dist/checksums.txt)
-          if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" "${assets[@]}" --clobber
-            gh release edit "${TAG}" --title "${TAG}" --notes-file release-notes.md
-          else
-            gh release create "${TAG}" "${assets[@]}" \
-              --verify-tag \
-              --title "${TAG}" \
-              --notes-file release-notes.md
-          fi
-
-      # WebDAV 只在 GitHub Release 成功后镜像完整正式版本，避免
-      # build 中途失败留下"半发行版本"目录；镜像失败不阻断发布
-      # （GitHub Release 始终是权威分发渠道）。
-      - name: Checkout workflow tools for older tags
-        continue-on-error: true
+      - name: Checkout workflow tools
         uses: actions/checkout@v6
         with:
           ref: ${{ github.workflow_sha }}
           sparse-checkout: .github/scripts
-          persist-credentials: false
-          path: workflow-tools
 
+      - uses: actions/download-artifact@v7
+        with:
+          name: ${{ needs.package.outputs.artifact }}
+
+      - name: Verify tag and publish the tested release files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          REVISION: ${{ needs.prepare.outputs.revision }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          MANIFEST: ${{ needs.package.outputs.manifest }}
+        shell: bash
+        run: |
+          git fetch --no-tags --depth=1 origin "refs/tags/$TAG"
+          test "$(git rev-parse 'FETCH_HEAD^{commit}')" = "$REVISION"
+          echo "$MANIFEST  dist/checksums.txt" | sha256sum -c -
+          python3 .github/scripts/release_assets.py dist "$VERSION" \
+            --tag "$TAG" --notes-file release-notes.md
+
+      # WebDAV 只在 GitHub Release 成功后镜像完整正式版本，避免
+      # build 中途失败留下"半发行版本"目录；镜像失败不阻断发布
+      # （GitHub Release 始终是权威分发渠道）。
       - name: Mirror release to WebDAV
         continue-on-error: true
         shell: bash
@@ -364,7 +352,7 @@ jobs:
           REMOTE_DIR: Shares/github/${{ github.repository }}/${{ needs.prepare.outputs.version }}
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
-          python3 workflow-tools/.github/scripts/webdav.py "$REMOTE_DIR" \
+          python3 .github/scripts/webdav.py "$REMOTE_DIR" \
             dist/tinysync_"${VERSION}"_{linux,darwin}_{amd64,arm64}.tar.gz{,.sha256} \
             dist/tinysync_"${VERSION}"_windows_{amd64,arm64}.zip{,.sha256} dist/checksums.txt
 
@@ -503,7 +491,7 @@ jobs:
 
   notify:
     name: Pushover notification
-    needs: [prepare, test, integration, hardening, smoke, publish, homebrew]
+    needs: [prepare, test, integration, hardening, package, smoke, publish, homebrew]
     if: always()
     permissions:
       actions: read
@@ -517,7 +505,7 @@ jobs:
       results: >-
         {"发布校验":"${{ needs.prepare.result }}","测试":"${{ needs.test.result }}",
          "协议集成":"${{ needs.integration.result }}","加固":"${{ needs.hardening.result }}",
-         "Linux/Windows 冒烟":"${{ needs.smoke.result }}","发布":"${{ needs.publish.result }}",
+         "打包":"${{ needs.package.result }}","Linux/Windows 冒烟":"${{ needs.smoke.result }}","发布":"${{ needs.publish.result }}",
          "Homebrew":"${{ needs.homebrew.result }}"}
     secrets:
       PUSHOVER_TOKEN: ${{ secrets.PUSHOVER_TOKEN }}
