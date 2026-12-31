@@ -231,7 +231,8 @@ jobs:
               links = []
               if phase == "构建" and env["COVERAGE"] == "true":
                   links.append(f'<a href="https://app.codecov.io/gh/{repo}/commit/{html.escape(sha)}">Codecov</a>')
-              if phase == "发布" and state == "success":
+              released = phase == "发布" and stages.get("发布") == "success"
+              if released:
                   tag = urllib.parse.quote(ref, safe="")
                   links.append(f'<a href="{root}/releases/tag/{tag}">查看 Release</a>')
               links.append(f'<a href="{root}/actions/runs/{run_id}">查看运行详情</a>')
@@ -243,8 +244,9 @@ jobs:
                   if len(prefix) <= 984:
                       break
               message = prefix + escaped(title, 1024 - len(prefix))
+              result = "部分失败" if released and state == "failure" else labels[state]
               return dict(token=token, user=user, html=1, priority=int(state == "failure"),
-                          title=f"{icon} {repo.split('/')[-1]} {phase}{labels[state]}", message=message)
+                          title=f"{icon} {repo.split('/')[-1]} {phase}{result}", message=message)
 
           try:
               data = payload()
