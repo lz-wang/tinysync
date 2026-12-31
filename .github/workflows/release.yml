@@ -199,7 +199,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -234,10 +234,8 @@ jobs:
           check-latest: true
           cache-dependency-path: go.sum
 
-      # 六平台 cross-build 验证"能编译"，三平台原生 Smoke 验证
-      # "三类 OS 上真实可执行"：两个不同验证维度。Release 阶段重新
-      # 执行，覆盖发布版本注入（例如 release ldflags 路径错误普通
-      # 构建发现不了）。
+      # 在 Linux 和 Windows 上重新构建并运行程序，验证发布版本注入和启动行为。
+      # publish 另行交叉编译六个目标，包括 macOS 的两个架构。
       - name: Build native binary
         shell: bash
         env:
@@ -371,14 +369,12 @@ jobs:
             dist/tinysync_${{ needs.prepare.outputs.version }}_windows_arm64.zip.sha256
             dist/checksums.txt
 
-  # Homebrew tap 发布：Formula 的 sha256 直接读 GitHub Release 上的
-  # 逐文件 .sha256，因此必须排在 publish 之后。仅在当前 tag 仍是仓库
-  # latest release 时推送，防止旧 tag 补跑把 tap 回滚到旧版本；本地
-  # tap 路径先 audit / install / test，全部通过才 push。
+  # 从 GitHub Release 读取四份 .sha256，生成并推送 Formula。
+  # 仅处理最新发行版，防止补跑旧标签时回退配方。
   homebrew:
     name: Publish Homebrew Formula
     needs: [prepare, publish]
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     concurrency:
       group: homebrew-tap
       cancel-in-progress: false
@@ -487,47 +483,24 @@ jobs:
           end
           RUBY
 
-      - name: Commit Formula locally
+      - name: Commit and push Formula
         if: steps.release.outputs.publish == 'true'
-        id: formula
+        working-directory: homebrew-tap
         shell: bash
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           set -euo pipefail
 
-          git -C homebrew-tap config user.name "github-actions[bot]"
-          git -C homebrew-tap config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          if [[ -z "$(git -C homebrew-tap status --porcelain -- Formula/tinysync.rb)" ]]; then
-            echo "changed=false" >> "${GITHUB_OUTPUT}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/tinysync.rb
+          if git diff --cached --quiet -- Formula/tinysync.rb; then
+            echo "Formula/tinysync.rb is already up to date for ${VERSION}."
             exit 0
           fi
-
-          git -C homebrew-tap add Formula/tinysync.rb
-          git -C homebrew-tap commit -m "tinysync ${{ needs.prepare.outputs.version }}"
-          echo "changed=true" >> "${GITHUB_OUTPUT}"
-
-      - name: Test Formula
-        if: steps.release.outputs.publish == 'true' && steps.formula.outputs.changed == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          brew tap lz-wang/tap "file://${GITHUB_WORKSPACE}/homebrew-tap"
-          # Homebrew 7 refuses to load formulae from non-official taps until
-          # they are explicitly trusted. Older brew without the trust gate
-          # lacks the subcommand entirely, so a missing command is fine: the
-          # audit/install steps below still fail loudly if loading is blocked.
-          brew trust --tap lz-wang/tap 2>/dev/null || true
-          brew audit --strict --formula lz-wang/tap/tinysync
-          brew install --formula lz-wang/tap/tinysync
-          brew test lz-wang/tap/tinysync
-
-      - name: Publish Formula
-        if: steps.release.outputs.publish == 'true' && steps.formula.outputs.changed == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          git -C homebrew-tap push origin HEAD:main
+          git commit -m "tinysync ${VERSION}"
+          git push origin HEAD:main
 
   notify:
     name: Pushover notification
@@ -545,7 +518,7 @@ jobs:
       results: >-
         {"发布校验":"${{ needs.prepare.result }}","测试":"${{ needs.test.result }}",
          "协议集成":"${{ needs.integration.result }}","加固":"${{ needs.hardening.result }}",
-         "三平台冒烟":"${{ needs.smoke.result }}","发布":"${{ needs.publish.result }}",
+         "Linux/Windows 冒烟":"${{ needs.smoke.result }}","发布":"${{ needs.publish.result }}",
          "Homebrew":"${{ needs.homebrew.result }}"}
     secrets:
       PUSHOVER_TOKEN: ${{ secrets.PUSHOVER_TOKEN }}

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # 跨平台原生 Smoke 测试：先验证实际 binary 的版本输出，再验证核心行为。
-# 在 Linux / macOS / Windows（Git Bash）runner 上针对原生构建的二进制执行：
+# CI 在 Linux 和 Windows（Git Bash）上运行。macOS 可在本机执行相同检查。
 #
 #	1. tinysync --version 与预期版本一致
 #	2. tinysync version 与预期版本一致

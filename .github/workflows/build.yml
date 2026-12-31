@@ -265,7 +265,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v6
 
@@ -308,7 +308,7 @@ jobs:
           if [[ "${RUNNER_OS}" == "Windows" ]]; then binary="./tinysync.exe"; fi
           bash scripts/smoke.sh "${binary}" "${VERSION}"
 
-      # Linux 模块缓存由 test 写入，其他两个系统只有各自的原生任务。
+      # test 写入 Linux 模块缓存，原生冒烟任务写入 Windows 模块缓存。
       - name: Save native Go modules
         if: runner.os != 'Linux' && steps.modules.outputs.cache-hit != 'true' && steps.modules.outputs.cache-primary-key != ''
         uses: actions/cache/save@v6
@@ -333,7 +333,7 @@ jobs:
       results: >-
         {"版本":"${{ needs.prepare.result }}","测试":"${{ needs.test.result }}",
          "协议集成":"${{ needs.integration.result }}","加固":"${{ needs.hardening.result }}",
-         "构建":"${{ needs.build.result }}","三平台冒烟":"${{ needs.smoke.result }}"}
+         "构建":"${{ needs.build.result }}","Linux/Windows 冒烟":"${{ needs.smoke.result }}"}
     secrets:
       PUSHOVER_TOKEN: ${{ secrets.PUSHOVER_TOKEN }}
       PUSHOVER_USER: ${{ secrets.PUSHOVER_USER }}

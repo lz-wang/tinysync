@@ -19,9 +19,9 @@ Windows 在 Git Bash 中设置 `RUNNER_OS=Windows`，程序路径改为 `./tinys
 
 [Build](../../.github/workflows/build.yml) 检查面向 main 的 PR 和 main 推送，纯文档改动跳过自动构建。main 推送和手动构建还会尝试将开发快照上传到 WebDAV。
 
-版本确定后，三平台原生冒烟、协议集成、加固和测试并行执行。测试通过后才能开始六平台交叉构建及快照上传。通知等待所有任务结束。
+版本确定后，Linux 和 Windows 原生冒烟、协议集成、加固和测试并行执行。测试通过后才能开始六平台交叉构建及快照上传。通知等待所有任务结束。
 
-构建任务分别缓存 Go 模块（GoMod）和编译结果（Go）。模块按运行系统、架构、实际 Go 版本、go.mod 和 go.sum 区分。Linux 由测试任务写入，macOS 和 Windows 由各自的原生任务写入。编译缓存还区分覆盖率、各协议、加固、原生和每个交叉目标。命中只表示恢复了对应目录。真实协议测试每次都运行。缓存缺失时，各任务自行下载和编译。
+构建任务分别缓存 Go 模块（GoMod）和编译结果（Go）。模块按运行系统、架构、实际 Go 版本、go.mod 和 go.sum 区分。测试任务写入 Linux 模块缓存，原生冒烟任务写入 Windows 模块缓存。编译缓存还区分覆盖率、各协议、加固、原生和每个交叉目标。命中只表示恢复了对应目录。真实协议测试每次都运行。缓存缺失时，各任务自行下载和编译。
 
 主分支构建使用 `CODECOV_TOKEN` 上传 backend 报告。测试和报告生成必须成功，上传故障不阻断构建。PR 运行相同检查，不上传到 Codecov 或 WebDAV，也不发送通知。
 
@@ -33,5 +33,5 @@ Windows 在 Git Bash 中设置 `RUNNER_OS=Windows`，程序路径改为 `./tinys
 
 1. 核对工作区和目标提交。将[更新日志](../../CHANGELOG.md)的 `[Unreleased]` 改为 `[X.Y.Z] - YYYY-MM-DD`。[发布说明脚本](../../scripts/release-notes.sh)只提取该版本段。
 2. 运行 `make ci`。确认目标提交包含版本说明，再推送指向该提交的 `vX.Y.Z` 标签。重试时手动触发 [Release](../../.github/workflows/release.yml)，不要移动已有标签。
-3. 核对远端测试、集成检查、加固检查和三平台启动结果。确认 GitHub Release 的标签、提交、说明、六个发行包和校验文件。
-4. 分别核对 WebDAV 镜像、Homebrew 和 Pushover 结果。仅当该标签仍是最新发行版时，Homebrew 任务才更新配方。
+3. 核对远端测试、集成检查、加固检查及 Linux、Windows 的启动结果。确认 GitHub Release 的标签、提交、说明、六个发行包和校验文件。Ubuntu 交叉编译两个 macOS 发行包。如需验证 macOS 启动行为，在 Mac 上运行上文的冒烟脚本。
+4. 分别核对 WebDAV 镜像、Homebrew 和 Pushover 结果。Homebrew 任务在 Ubuntu 上检查标签是否对应最新发行版。通过后，任务读取 macOS 和 Linux 各两个架构的 SHA-256，仅在 `Formula/tinysync.rb` 有变化时提交并推送。发布工作流不执行 Homebrew 安装或测试。
