@@ -35,8 +35,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { FileEntry } from '../../api'
 import AppDialog from '../../app/AppDialog'
-import { copyText } from '../../app/clipboard'
 import { useToast } from '../../app/toast'
+import { useCopyWithDialog } from '../../app/useCopyText'
 import { NameCell } from '../../app/Workspace'
 import { formatShortDateTime, formatBytes, formatDateTime } from '../history/shared'
 import EntryIcon from './EntryIcon'
@@ -83,6 +83,7 @@ export default function ReadOnlyFileManager({
     showManaged?: boolean
 }) {
     const toast = useToast()
+    const { copy, dialog } = useCopyWithDialog()
     const compact = useMediaQuery('(max-width: 1120px)')
     const [more, setMore] = useState<string | null>(null)
     const [entries, setEntries] = useState<FileEntry[]>([])
@@ -271,11 +272,7 @@ export default function ReadOnlyFileManager({
                         <IconButton
                             size="small"
                             aria-label="复制当前相对路径"
-                            onClick={() =>
-                                void copyText(path)
-                                    .then(() => toast.success('已复制当前相对路径'))
-                                    .catch(() => toast.error('复制路径失败'))
-                            }
+                            onClick={() => void copy(path, '当前相对路径')}
                         >
                             <ContentCopyOutlined fontSize="small" />
                         </IconButton>
@@ -534,10 +531,8 @@ export default function ReadOnlyFileManager({
                         <Button
                             startIcon={<ContentCopyOutlined />}
                             onClick={() => {
+                                void copy(selectedEntry.path, '相对路径')
                                 setMore(null)
-                                void copyText(selectedEntry.path)
-                                    .then(() => toast.success('已复制相对路径'))
-                                    .catch(() => toast.error('复制路径失败'))
                             }}
                         >
                             复制相对路径
@@ -545,6 +540,7 @@ export default function ReadOnlyFileManager({
                     </DialogContent>
                 )}
             </AppDialog>
+            {dialog}
         </Stack>
     )
 }

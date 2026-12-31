@@ -12,11 +12,12 @@ import {
 import { useState } from 'react'
 
 import AppDialog from '../../app/AppDialog'
-import { mcpConfig, mcpEndpoint, useCopyConnection } from './mcp'
+import { useCopyText } from '../../app/useCopyText'
+import { mcpConfig, mcpEndpoint } from './mcp'
 
 export default function McpConnection() {
     const [open, setOpen] = useState(false)
-    const copy = useCopyConnection()
+    const copy = useCopyText()
     const endpoint = mcpEndpoint()
     return (
         <>

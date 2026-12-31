@@ -17,7 +17,7 @@ import { useState } from 'react'
 
 import { createShare, type ShareResponse, shareEntryURL } from '../../api'
 import AppDialog from '../../app/AppDialog'
-import { copyText } from '../../app/clipboard'
+import { useCopyText } from '../../app/useCopyText'
 
 // ShareDialog 是共享创建对话框：目标为 Local 浏览中选中的文件、
 // 目录或本地根本身；共享名称可选（即 URL slug，留空随机生成）。
@@ -42,7 +42,7 @@ export default function ShareDialog({
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [created, setCreated] = useState<ShareResponse | null>(null)
-    const [copied, setCopied] = useState(false)
+    const copy = useCopyText()
 
     const handleSave = async () => {
         setSaving(true)
@@ -65,11 +65,6 @@ export default function ShareDialog({
     }
 
     const link = created === null ? '' : shareEntryURL(created)
-    const copyLink = async () => {
-        await copyText(link)
-        setCopied(true)
-        window.setTimeout(() => setCopied(false), 1500)
-    }
 
     return (
         <AppDialog
@@ -97,7 +92,7 @@ export default function ShareDialog({
                             <Tooltip title="复制链接">
                                 <IconButton
                                     aria-label="复制公开链接"
-                                    onClick={() => void copyLink()}
+                                    onClick={() => void copy(link, '公开链接')}
                                     size="small"
                                 >
                                     <ContentCopyOutlinedIcon fontSize="small" />
@@ -115,7 +110,6 @@ export default function ShareDialog({
                                 </IconButton>
                             </Tooltip>
                         </Stack>
-                        {copied && <Alert severity="info">链接已复制</Alert>}
                     </Stack>
                 ) : (
                     <Stack spacing={2} sx={{ mt: 1 }}>

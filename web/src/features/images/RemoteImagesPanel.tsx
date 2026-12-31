@@ -47,6 +47,7 @@ import {
 } from '../../api'
 import AppDialog from '../../app/AppDialog'
 import { useToast } from '../../app/toast'
+import { useCopyText } from '../../app/useCopyText'
 import {
     formatSizeMB,
     normalizePlatformValue,
@@ -969,22 +970,13 @@ function stringifyJSON(value: unknown): string {
 // JsonViewer 是纯文本 JSON 查看器（R35：不引入 highlight.js，等宽样式
 // 承载可读性），右上角提供复制。
 function JsonViewer({ code }: { code: string }) {
-    const [copied, setCopied] = useState(false)
-    const handleCopy = async () => {
-        try {
-            await navigator.clipboard.writeText(code)
-            setCopied(true)
-            window.setTimeout(() => setCopied(false), 1500)
-        } catch {
-            // 剪贴板不可用时静默失败。
-        }
-    }
+    const copy = useCopyText()
     return (
         <Box sx={{ position: 'relative', mt: 1.5 }}>
-            <Tooltip title={copied ? '已复制' : '复制'}>
+            <Tooltip title="复制镜像 JSON">
                 <IconButton
                     size="small"
-                    onClick={() => void handleCopy()}
+                    onClick={() => void copy(code, '镜像 JSON')}
                     sx={{ position: 'absolute', top: 8, right: 8, zIndex: 1 }}
                 >
                     <ContentCopyOutlinedIcon fontSize="small" />
