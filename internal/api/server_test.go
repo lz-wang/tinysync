@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"io/fs"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -78,20 +79,24 @@ func TestUnknownAPIPathReturns404(t *testing.T) {
 	}
 }
 
-// MCP 已移除：/mcp namespace 的任何路径、任何方法都必须 404 JSON，
-// 不能被 SPA fallback 吞掉（也不存在曾经挂载过的 handler）。
-func TestUnknownMCPPathReturns404(t *testing.T) {
-	for _, path := range []string{"/mcp", "/mcp/", "/mcp/not-found"} {
-		for _, method := range []string{"GET", "POST", "DELETE"} {
-			rec := httptest.NewRecorder()
-			req := httptest.NewRequest(method, path, nil)
-			NewRouter(testWebFS(), Dependencies{}).ServeHTTP(rec, req)
-			if rec.Code != 404 {
-				t.Errorf("%s %s status = %d, want 404", method, path, rec.Code)
-			}
-			if strings.Contains(rec.Body.String(), "<title>TinySync</title>") {
-				t.Errorf("%s %s unexpectedly returned SPA fallback", method, path)
-			}
+func TestMCPRoutes(t *testing.T) {
+	router := NewRouter(testWebFS(), Dependencies{MCP: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})})
+	for _, tc := range []struct {
+		method, path string
+		want         int
+	}{
+		{"POST", "/mcp", 204},
+		{"GET", "/mcp", 405},
+		{"DELETE", "/mcp", 405},
+		{"GET", "/mcp/not-found", 404},
+		{"POST", "/mcp/not-found", 404},
+	} {
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, httptest.NewRequest(tc.method, tc.path, nil))
+		if rec.Code != tc.want || strings.Contains(rec.Body.String(), "<title>TinySync</title>") {
+			t.Errorf("%s %s status = %d, want %d without SPA fallback", tc.method, tc.path, rec.Code, tc.want)
 		}
 	}
 }

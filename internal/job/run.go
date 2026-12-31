@@ -51,10 +51,18 @@ var (
 	// ErrRunCanceled 是用户手动停止运行的取消原因（WithCancelCause）。
 	// finalize 据此把终态收敛为 canceled 而非 failed；同一取值也是
 	// canceled run 的 error 文案。
-	ErrRunCanceled = errors.New("run canceled by user")
+	ErrRunCanceled error = userCanceledError{}
 	// ErrRunNotActive 表示目标 run 不在进行中（不存在或已终态）。
 	ErrRunNotActive = errors.New("run not active")
 )
+
+// net/http 可能直接返回 context.Cause。保留用户停止的具体原因，
+// 同时让执行器和 Runner 都能用 errors.Is 识别这次取消。
+type userCanceledError struct{}
+
+func (userCanceledError) Error() string { return "run canceled by user" }
+
+func (userCanceledError) Unwrap() error { return context.Canceled }
 
 // RunItemAction 是一条运行明细的动作。公共层只把它当作领域定义的
 // 字符串（file: create/update/delete/relinquish；oci: copy/skip 等），

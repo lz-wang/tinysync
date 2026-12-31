@@ -30,7 +30,7 @@ import (
 //   - 其余路径由 NoRoute 承接：命中嵌入文件按静态资源服务
 //     （assets 带 immutable 缓存），未命中回退 index.html（前端路由深链接）；
 //     带扩展名的资源路径缺失时 404，不误回 index.html。
-//     /mcp namespace（已移除的 MCP 端点）在此 404，不落入 SPA fallback。
+//   - POST /mcp 使用独立的 Bearer 认证，未知子路径不回退到 SPA。
 //
 // 引擎用 gin.New() 而非 gin.Default()：项目已有 zap 日志，不再安装 Gin Logger
 // 造成第二份 access log 事实来源。全局中间件链：RequestID（服务器
@@ -44,6 +44,9 @@ func NewRouter(webFS fs.FS, deps Dependencies) *gin.Engine {
 	router.Use(accessLogMiddleware())
 	router.Use(gin.Recovery())
 	router.HandleMethodNotAllowed = true
+	if deps.MCP != nil {
+		router.POST("/mcp", gin.WrapH(deps.MCP))
+	}
 
 	api := router.Group("/api/v1")
 	{
@@ -76,6 +79,7 @@ func NewRouter(webFS fs.FS, deps Dependencies) *gin.Engine {
 
 // Dependencies 是 API 层依赖的应用服务集合。
 type Dependencies struct {
+	MCP http.Handler
 	// Auth 是认证应用服务；为 nil 时受保护端点 fail closed（500），
 	// 绝不退化为匿名访问。
 	Auth           *auth.Service
@@ -130,8 +134,7 @@ func handleWeb(webFS fs.FS) gin.HandlerFunc {
 			c.Redirect(http.StatusFound, "/")
 			return
 		}
-		// API 与已移除的 MCP namespace 必须 404：不能让 SPA fallback
-		// 吞掉未知 adapter 路径（/mcp 及其子路径全部命中此分支）。
+		// API 和 MCP 的未知路径不能回退到前端页面。
 		if strings.HasPrefix(c.Request.URL.Path, "/api/") || c.Request.URL.Path == "/mcp" || strings.HasPrefix(c.Request.URL.Path, "/mcp/") {
 			c.AbortWithStatusJSON(http.StatusNotFound, gin.H{"error": "not found"})
 			return

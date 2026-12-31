@@ -33,7 +33,7 @@
 #	16. Job 配置跨重启持久化，运行历史持久化：状态保持 failed，
 #	    run_id / finished_at / error 与重启前一致
 #	17. GET /api/v1/runs/:run_id 确认运行摘要 API 可查询该持久化运行
-#	17b. MCP 已移除：POST /mcp 404，不落入 SPA fallback
+#	17b. MCP 只接受 API 令牌，只读令牌只能发现查询工具
 #	18. SIGTERM 优雅退出（Windows 为强制清理）
 #
 # 接口：scripts/smoke.sh <binary> <expected-version>
@@ -552,22 +552,28 @@ grep -F "\"job_id\":\"${job_id}\"" run2.json >/dev/null || {
 }
 echo "[smoke] persistent run queryable via runs API"
 
-# 17b. MCP 已移除：POST /mcp 必须是 404 JSON，不能被 SPA fallback 吞成
-#      index.html。
-mcp_code=$(curl --silent -o mcp_gone.json -w '%{http_code}' \
-	-H 'Content-Type: application/json' \
-	--data '{}' \
-	"${base_url}/mcp")
-if [[ "${mcp_code}" != "404" ]]; then
-	echo "Error: POST /mcp status ${mcp_code}, want 404 (MCP removed)" >&2
-	cat mcp_gone.json >&2
+# 17b. MCP 不接受管理页 Cookie。用只读令牌实际发现工具。
+mcp_code=$(curl --silent -b cookie.jar -o /dev/null -w '%{http_code}' \
+	-H 'Content-Type: application/json' --data '{}' "$base_url/mcp")
+if [[ "$mcp_code" != "401" ]]; then
+	echo "Error: cookie-only POST /mcp status $mcp_code, want 401" >&2
 	exit 1
 fi
-if grep -F '<title>TinySync</title>' mcp_gone.json >/dev/null; then
-	echo "Error: POST /mcp returned SPA fallback instead of 404" >&2
+curl --fail --silent -b cookie.jar -H 'Content-Type: application/json' \
+	--data '{"name":"smoke","scopes":["read"]}' "$base_url/api/v1/api-tokens" >mcp_token.json
+mcp_token=$(sed -n 's/.*"raw_token":"\([^"]*\)".*/\1/p' mcp_token.json)
+[[ -n "$mcp_token" ]]
+printf 'Authorization: Bearer %s\n' "$mcp_token" | curl --fail --silent -H @- \
+	-H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+	-H 'Mcp-Method: tools/list' -H 'MCP-Protocol-Version: 2026-07-28' \
+	--data '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"smoke","version":"1"},"io.modelcontextprotocol/clientCapabilities":{}}}}' \
+	"$base_url/mcp" >mcp_tools.json
+grep -F '"list_jobs"' mcp_tools.json >/dev/null
+if grep -F '"start_job"' mcp_tools.json >/dev/null; then
+	echo "Error: read token received write tools" >&2
 	exit 1
 fi
-echo "[smoke] mcp endpoint removed (404, no SPA fallback)"
+echo "[smoke] MCP authentication and read-only tool discovery ok"
 
 # 18. SIGTERM 优雅退出：POSIX 平台发 SIGTERM 并 wait 校验退出码（非 0 即失败）；
 # Windows 的 Git Bash kill 对原生进程不可靠，保留 server_pid 交给 cleanup

@@ -22,6 +22,7 @@ import (
 	"tinysync/internal/job"
 	jobsqlite "tinysync/internal/job/sqlite"
 	"tinysync/internal/logging"
+	"tinysync/internal/mcp"
 	"tinysync/internal/notification"
 	notificationsqlite "tinysync/internal/notification/sqlite"
 	"tinysync/internal/oci"
@@ -186,6 +187,10 @@ func Run(ctx context.Context, cfg *config.Config, webFS fs.FS) error {
 	shares := share.NewService(sharesqlite.NewRepository(db), fileExec)
 
 	server := api.NewServer(cfg, webFS, api.Dependencies{
+		MCP: mcp.New(mcp.Services{
+			Auth: authService, Sources: sources, Jobs: jobs, Runner: runner,
+			OCI: ociService, Local: localFiles, Remote: files, Shares: shares,
+		}),
 		Auth:                 authService,
 		ServerSettings:       serversettings.New(db),
 		Sources:              sources,

@@ -10,9 +10,12 @@ import {
     listAPITokens,
     shareEntryURL,
 } from '../api'
+import { copyText } from '../app/clipboard'
 import { ToastProvider } from '../app/toast'
 import SharesPage from './SharesPage'
 import TokensPage from './TokensPage'
+
+vi.mock(import('../app/clipboard'), () => ({ copyText: vi.fn<typeof copyText>() }))
 
 vi.mock(import('../api'), async importOriginal => ({
     ...(await importOriginal()),
@@ -143,4 +146,57 @@ it('创建令牌只提供只读和读写，重新打开时默认只读', async (
     click('创建')
     await screen.findByText('创建失败')
     expect(createAPIToken).toHaveBeenCalledWith({ name: '查询', scopes: ['read'] })
+})
+
+it('MCP 模板只含占位符，含完整令牌的配置仅在创建后可复制', async () => {
+    vi.mocked(listAPITokens).mockResolvedValue([])
+    vi.mocked(copyText).mockResolvedValue(undefined)
+    vi.mocked(createAPIToken).mockResolvedValue({
+        api_token: {
+            id: '1',
+            name: '客户端',
+            prefix: 'ts_example',
+            scopes: ['read'],
+            created_at: '',
+            last_used_at: '',
+            expires_at: '',
+            revoked_at: '',
+        },
+        raw_token: 'ts_example_secret',
+    })
+    render(
+        <ToastProvider>
+            <TokensPage />
+        </ToastProvider>,
+    )
+    await screen.findByText('暂无 API 令牌')
+    const endpoint = window.location.origin + '/mcp'
+    click('复制 MCP 地址')
+    expect(copyText).toHaveBeenCalledWith(endpoint)
+    click('查看连接配置')
+    await screen.findByRole('dialog')
+    click('复制配置模板')
+    const template = JSON.parse(vi.mocked(copyText).mock.lastCall![0])
+    expect(template.mcpServers.tinysync).toEqual({
+        type: 'http',
+        url: endpoint,
+        headers: { Authorization: 'Bearer <TINYSYNC_API_TOKEN>' },
+    })
+    click('关闭')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    click('创建令牌')
+    fireEvent.change(await screen.findByRole('textbox', { name: /名称/ }), {
+        target: { value: '客户端' },
+    })
+    click('创建')
+    await screen.findByText('ts_example_secret')
+    expect(copyText).toHaveBeenCalledTimes(2)
+    click('复制 MCP 配置')
+    const config = JSON.parse(vi.mocked(copyText).mock.lastCall![0])
+    expect(config.mcpServers.tinysync.headers.Authorization).toBe('Bearer ts_example_secret')
+    click('我已保存，关闭')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    click('查看连接配置')
+    expect((await screen.findByRole('dialog')).textContent).not.toContain('ts_example_secret')
+    expect(screen.queryByRole('button', { name: '复制 MCP 配置' })).toBeNull()
 })

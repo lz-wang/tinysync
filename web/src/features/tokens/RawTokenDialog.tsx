@@ -1,9 +1,8 @@
 import CheckCircleSymbol from '@mui/icons-material/CheckCircleOutlined'
 import { Alert, Box, Button, DialogActions, DialogContent, Typography } from '@mui/material'
-import { useState } from 'react'
 
 import AppDialog from '../../app/AppDialog'
-import { copyText } from '../../app/clipboard'
+import { mcpConfig, useCopyConnection } from './mcp'
 
 interface RawTokenDialogProps {
     // 待展示的 raw token；null 表示关闭。关闭后父组件必须清空
@@ -15,24 +14,7 @@ interface RawTokenDialogProps {
 // RawTokenDialog 是 raw token 的唯一展示窗口：仅创建响应携带一次，
 // 关闭即从 React state 清除，不能通过再次打开查看。
 export default function RawTokenDialog({ token, onClose }: RawTokenDialogProps) {
-    const [copied, setCopied] = useState(false)
-
-    // 打开（新 token 到来）时重置复制标记：渲染期对齐，避免 effect 级联渲染。
-    const [prevToken, setPrevToken] = useState(token)
-    if (token !== prevToken) {
-        setPrevToken(token)
-        if (token !== null) {
-            setCopied(false)
-        }
-    }
-
-    const handleCopy = async () => {
-        if (token === null) {
-            return
-        }
-        await copyText(token.raw)
-        setCopied(true)
-    }
+    const copy = useCopyConnection()
 
     return (
         <AppDialog
@@ -59,17 +41,24 @@ export default function RawTokenDialog({ token, onClose }: RawTokenDialogProps) 
                 >
                     {token?.raw}
                 </Box>
-                <Typography variant="caption" color="text.secondary" sx={{ px: 3, pb: 2 }}>
-                    提示：数据库只保存 SHA-256 摘要，任何页面与 API 都不会再次返回完整令牌。
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
+                    MCP 配置包含完整令牌，请仅粘贴到可信客户端。
                 </Typography>
             </DialogContent>
             <DialogActions>
                 <Button
                     variant="outlined"
-                    onClick={() => void handleCopy()}
-                    disabled={token === null}
+                    onClick={() => token && void copy(token.raw, '令牌')}
+                    disabled={!token}
                 >
-                    {copied ? '已复制' : '复制'}
+                    复制令牌
+                </Button>
+                <Button
+                    variant="outlined"
+                    onClick={() => token && void copy(mcpConfig(token.raw), 'MCP 配置')}
+                    disabled={!token}
+                >
+                    复制 MCP 配置
                 </Button>
                 <Button variant="contained" onClick={onClose}>
                     我已保存，关闭

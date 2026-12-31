@@ -23,7 +23,7 @@
 
 读取凭据列表、服务器设置和通知配置也需要读写权限。可随时撤销令牌。要更改权限，请创建新令牌，更新脚本后撤销原令牌。
 
-脚本通过 `Authorization: Bearer <令牌>` 访问 REST API。
+脚本通过 `Authorization: Bearer <令牌>` 访问 REST API。[MCP 客户端](mcp.md)使用相同的令牌和权限。
 
 ```bash
 curl -H "Authorization: Bearer $TINYSYNC_TOKEN" \

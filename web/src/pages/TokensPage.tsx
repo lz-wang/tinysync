@@ -23,6 +23,7 @@ import {
     SettingStatus,
 } from '../features/settings/SettingsList'
 import CreateTokenDialog from '../features/tokens/CreateTokenDialog'
+import McpConnection from '../features/tokens/McpConnection'
 import RawTokenDialog from '../features/tokens/RawTokenDialog'
 import RevokeTokenDialog from '../features/tokens/RevokeTokenDialog'
 
@@ -103,9 +104,10 @@ export default function TokensPage() {
         <>
             <SettingsTitle
                 title="API 令牌"
-                description="为自动化脚本分配访问权限，查看使用情况并撤销不再需要的令牌。"
+                description="为脚本和 MCP 客户端分配访问权限，查看使用情况或撤销令牌。"
                 actions={tokens?.length ? create : null}
             />
+            <McpConnection />
             {loadError && <Alert severity="error">{loadError}</Alert>}
             {tokens === null ? (
                 !loadError && <CircularProgress size={24} />
@@ -113,7 +115,7 @@ export default function TokensPage() {
                 <EmptySettings
                     icon={<TerminalRoundedIcon />}
                     title="暂无 API 令牌"
-                    description="为脚本创建令牌，只授予所需的权限。"
+                    description="创建令牌时只授予所需的权限。"
                     action={create}
                 />
             ) : (
