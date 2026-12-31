@@ -26,8 +26,8 @@ import { Link } from 'react-router-dom'
 
 import { deleteShare, listShares, type ShareResponse, shareEntryURL, updateShare } from '../../api'
 import AppDialog from '../../app/AppDialog'
-import { copyText } from '../../app/clipboard'
 import { useToast } from '../../app/toast'
+import { useCopyWithDialog } from '../../app/useCopyText'
 import { formatDateTime } from '../history/shared'
 import {
     EmptySettings,
@@ -50,7 +50,7 @@ export default function SharePanel() {
     const [loadError, setLoadError] = useState<string | null>(null)
     const [deleting, setDeleting] = useState<ShareResponse[] | null>(null)
     const [removing, setRemoving] = useState(false)
-    const [copied, setCopied] = useState<string | null>(null)
+    const { copy, dialog } = useCopyWithDialog()
     const reload = useCallback(async () => setShares(await listShares()), [])
     useEffect(() => {
         const run = async () => {
@@ -86,16 +86,6 @@ export default function SharePanel() {
             setRemoving(false)
         }
     }
-    const copy = async (s: ShareResponse) => {
-        try {
-            await copyText(shareEntryURL(s))
-            setCopied(s.id)
-            toast.success('共享链接已复制')
-            window.setTimeout(() => setCopied(null), 1500)
-        } catch (e) {
-            toast.error(e instanceof Error ? e.message : String(e))
-        }
-    }
     return (
         <Stack spacing={2}>
             {shares === null && loadError === null ? (
@@ -103,9 +93,8 @@ export default function SharePanel() {
             ) : shares !== null ? (
                 <ShareTable
                     shares={shares}
-                    copied={copied}
                     onEnabledChanged={saveEnabled}
-                    onCopy={copy}
+                    onCopy={s => copy(shareEntryURL(s), '共享链接')}
                     onDelete={setDeleting}
                 />
             ) : (
@@ -144,19 +133,18 @@ export default function SharePanel() {
                     </Button>
                 </DialogActions>
             </AppDialog>
+            {dialog}
         </Stack>
     )
 }
 
 function ShareTable({
     shares,
-    copied,
     onEnabledChanged,
     onCopy,
     onDelete,
 }: {
     shares: ShareResponse[]
-    copied: string | null
     onEnabledChanged: (share: ShareResponse, enabled: boolean) => Promise<void>
     onCopy: (s: ShareResponse) => Promise<void>
     onDelete: (s: ShareResponse[]) => void
@@ -484,9 +472,7 @@ function ShareTable({
                                     }
                                     actions={
                                         <>
-                                            <Tooltip
-                                                title={copied === s.id ? '已复制' : '复制链接'}
-                                            >
+                                            <Tooltip title="复制链接">
                                                 <IconButton
                                                     aria-label={`复制 ${name} 的链接`}
                                                     onClick={() => void onCopy(s)}

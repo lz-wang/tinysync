@@ -226,7 +226,7 @@ export default function TokensPage() {
                 onClose={() => setCreateOpen(false)}
                 onCreated={handleCreate}
             />
-            <RawTokenDialog token={rawToken} onClose={() => setRawToken(null)} />
+            {rawToken && <RawTokenDialog token={rawToken} onClose={() => setRawToken(null)} />}
             <RevokeTokenDialog
                 token={revokeTarget}
                 onClose={() => setRevokeTarget(null)}

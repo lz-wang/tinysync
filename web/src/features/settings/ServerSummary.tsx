@@ -23,12 +23,13 @@ import {
     type ServerSettings,
 } from '../../api'
 import AppDialog from '../../app/AppDialog'
-import { copyText } from '../../app/clipboard'
 import { useToast } from '../../app/toast'
+import { useCopyText } from '../../app/useCopyText'
 import SettingsSection from './SettingsSection'
 
 export default function ServerSummary() {
     const toast = useToast()
+    const copy = useCopyText()
     const [info, setInfo] = useState<ServerSettings | null>(null)
     const [draft, setDraft] = useState<ServerSettings | null>(null)
     const [failed, setFailed] = useState(false)
@@ -83,14 +84,6 @@ export default function ServerSummary() {
             setError(reason instanceof Error ? reason.message : '保存服务器信息失败')
         } finally {
             setSaving(false)
-        }
-    }
-    async function copyAddress() {
-        try {
-            await copyText(address)
-            toast.success('服务器地址已复制')
-        } catch {
-            toast.error('复制失败，请手动复制地址')
         }
     }
     return (
@@ -240,7 +233,7 @@ export default function ServerSummary() {
                                 <Tooltip title="复制服务器地址">
                                     <IconButton
                                         size="small"
-                                        onClick={() => void copyAddress()}
+                                        onClick={() => void copy(address, '服务器地址')}
                                         aria-label="复制服务器地址"
                                     >
                                         <ContentCopyRoundedIcon sx={{ fontSize: 17 }} />
