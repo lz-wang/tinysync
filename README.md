@@ -1,23 +1,75 @@
-# TinySync
+<p align="center">English · <a href="README.zh-CN.md">简体中文</a></p>
 
-[![codecov](https://codecov.io/gh/lz-wang/tinysync/graph/badge.svg?token=2dXeeuTCQq)](https://codecov.io/gh/lz-wang/tinysync)
+<p align="center">
+  <img src="web/public/tinysync.svg" width="88" height="88" alt="TinySync">
+</p>
 
-TinySync 是面向 HomeLab 的同步工具。一个可执行文件内置中文 Web 界面、REST API 和 MCP 服务。
+<h1 align="center">TinySync</h1>
 
-- **文件同步**　从 WebDAV、S3 / MinIO、SFTP、SMB、GitHub Release、HTTP 目录或本机目录单向同步到本地。Copy 保留目标端多出的文件。源文件删除后，Mirror 可清理本任务管理的对应副本。
-- **[容器镜像同步](docs/guides/oci-image-paths.md)**　按平台将 OCI 镜像复制到自建 Registry，自动跳过摘要相同的镜像。
-- **任务管理**　手动或定时运行，查看进度和历史，接收邮件或 Pushover 通知。
-- **文件共享**　在线浏览和下载文件，为本地文件或目录生成可过期的公开链接。
-- **[MCP 接入](docs/guides/mcp.md)**　用现有 API 令牌连接 AI 客户端。只读令牌可查询任务、文件和共享，读写令牌还可管理任务、运行和共享。
+<p align="center">Sync files to your home server and copy container images to your own registry.</p>
 
-## 快速开始
+<p align="center">
+  <a href="https://github.com/lz-wang/tinysync/releases"><img src="https://img.shields.io/github/v/release/lz-wang/tinysync" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MITNC--1.0-blue" alt="License: MITNC-1.0"></a>
+  <a href="https://codecov.io/gh/lz-wang/tinysync"><img src="https://codecov.io/gh/lz-wang/tinysync/graph/badge.svg?token=2dXeeuTCQq" alt="Codecov"></a>
+</p>
 
-下载并解压 [Linux、macOS 或 Windows 发行包](https://github.com/lz-wang/tinysync/releases)。服务默认监听所有网卡，请先限制端口访问。
+## Features
+
+TinySync runs as a single executable with a Chinese web interface, a REST API, and an MCP server.
+
+- **File sync.** Copy files in one direction to local storage from WebDAV, S3/MinIO, SFTP, SMB, GitHub Releases, HTTP directories, or local folders.
+- **Container images.** Copy OCI images for selected platforms to your registry. TinySync skips images with matching digests.
+- **Scheduled jobs.** Run jobs manually or on a schedule. Track progress, review past runs, and receive email or Pushover notifications.
+- **File sharing.** Browse and download files in your browser. Create public links for files or folders and set an expiration date.
+
+## Installation
+
+### Homebrew (macOS and Linux)
 
 ```sh
-./tinysync serve
+brew install lz-wang/tap/tinysync
 ```
 
-打开 [本机管理页](http://127.0.0.1:9466)，用终端首次显示的管理员密码登录并改密。在「同步源」中添加来源，再到「同步任务」创建并运行任务。
+### Release archives (Linux, macOS, and Windows)
 
-[同步与共享](docs/guides/sync.md) · [配置与 API](docs/guides/configuration.md) · [部署与维护](docs/guides/deployment.md) · [更新日志](CHANGELOG.md) · [MITNC-1.0](LICENSE)
+Download the [release archive](https://github.com/lz-wang/tinysync/releases) for your operating system and CPU architecture. Extract it into an empty folder.
+
+## Quick start
+
+TinySync listens on all network interfaces by default. Restrict access to port `9466` before you start the server.
+
+Run this command from a writable folder. TinySync stores its configuration, job history, and logs in `./data` by default.
+
+```sh
+tinysync serve
+```
+
+If you extracted an archive, run `./tinysync serve` from that folder on Linux or macOS. In Windows PowerShell, run `.\tinysync.exe serve`.
+
+### Copy your first file
+
+1. Open the [local dashboard](http://127.0.0.1:9466). Sign in with the administrator password shown in the terminal on first startup. Change the password.
+2. On the server, create two folders side by side, `source` and `target`. Put a test file in `source`. Leave `target` empty.
+3. In **同步源** (Sources), add `source` as a local directory. Test read access.
+4. In **同步任务** (Jobs), create a **Copy** job with `target` as the destination. The TinySync process needs write access to this folder.
+5. Run the job. Check that the file appears in `target` and that the original remains in `source`.
+
+**Copy** can overwrite local edits to synced files. It keeps files that disappear from the source.
+**Mirror** can delete those copies if the job manages them and their size and modification time still match the last write.
+
+## Agent integration
+
+Connect an MCP client to `http://127.0.0.1:9466/mcp` over Streamable HTTP. The web server provides this endpoint.
+
+Under **API 令牌** (API tokens), create a read-only token. Use **复制 MCP 配置** (Copy MCP configuration) only with a trusted client. The configuration contains the full token.
+
+Call `list_jobs` to check the connection. Read-only tokens allow queries about jobs, files, and shares. Read-write tokens also allow clients to change jobs, start runs, and manage shares. See [MCP configuration and permissions](docs/guides/mcp.md).
+
+## Documentation
+
+The guides are in Chinese.
+
+- [File sync and sharing](docs/guides/sync.md) · [OCI image paths](docs/guides/oci-image-paths.md)
+- [Server configuration and REST API](docs/guides/configuration.md) · [Deployment and maintenance](docs/guides/deployment.md)
+- [Development and testing](docs/agents/development.md) · [Changelog](CHANGELOG.md) · [License (MITNC-1.0)](LICENSE)
