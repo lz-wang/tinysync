@@ -40,6 +40,8 @@ benchtime=<每 benchmark 时长>
 
 ## 录制流程
 
+长时间测试须事先取得用户同意。
+
 ```bash
 # 1. tracked 工作树必须干净（未跟踪文件不影响）——.bench 必须能
 #    准确对应一个 commit SHA。
@@ -72,7 +74,7 @@ scheduler 的变化会混入 trend，无法与代码变更的影响区分。建�
 - **确定性算法指标**（PROPFIND/op、listobjects/op、单测断言的
   ReadDir 次数）：协议请求规模是算法属性，优化目标是把它从「目录数
   主导」降为「页数主导」；这类指标同时是单元测试断言。
-- **wall-clock 指标**（ns/op、B/op、allocs/op）：仅用于记录与
+- **耗时与内存分配**（ns/op、B/op、allocs/op）：仅用于记录与
   benchstat 对比，不作硬阈值。
 
 ## 各协议 benchmark 的数据面

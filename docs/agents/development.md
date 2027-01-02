@@ -1,6 +1,6 @@
 # 开发与验证
 
-使用 [go.mod](../../go.mod) 指定的 Go 版本和 Node.js 26、pnpm 12.31.0。在仓库根目录运行 `make setup` 安装工具和依赖，检查锁文件差异。全部命令见 [Makefile](../../Makefile) 和 `make help`。
+Go、Node.js 和 pnpm 版本分别见 [go.mod](../../go.mod)、[.node-version](../../.node-version) 和 [web/package.json](../../web/package.json)。在仓库根目录运行 `make setup` 安装工具和依赖，检查锁文件差异。全部命令见 [Makefile](../../Makefile) 和 `make help`。
 
 ## 本地运行
 
@@ -20,7 +20,7 @@ make build
 | 前端构建或嵌入资源 | 追加 `make build` 验证 Web UI 嵌入 |
 | 启动、版本或打包 | 追加[构建与发布](release.md)中的启动检查或平台构建 |
 
-定位问题可单跑 `make web-check`、`make go-test`、`make web-lint`、`make web-typecheck` 或 `make web-test`。跨仓库标准入口 `make go-check`、`make go-test`、`make go-build` 分别对应 Go 侧静态检查（`make check` 的 Go 部分）、Go 测试和无 Web 依赖的编译检查。修复后重跑完整检查。不要放宽规则或跳过测试。无法完成时说明阻塞和未验证范围。组件测试不覆盖真实浏览器操作。
+定位问题可单跑 `make web-check`、`make go-test`、`make web-lint`、`make web-typecheck` 或 `make web-test`。Go 静态检查可单跑 `make go-check`。修复后重跑完整检查。不要放宽规则或跳过测试。无法完成时说明阻塞和未验证范围。组件测试不覆盖真实浏览器操作。
 
 ## 常用命令
 

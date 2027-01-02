@@ -1,14 +1,11 @@
 # TinySync 协作约定
 
 开发和测试见[开发与验证](docs/agents/development.md)。运维见[部署与维护](docs/guides/deployment.md)。发布见[构建与发布](docs/agents/release.md)。
-评估性能先读[基准录制与比较](docs/agents/benchmarks.md)，对照[同步扫描报告](docs/reports/2026-09-21-scan/README.md)。用 `gh` 管理项目 GitHub Issues。
+评估性能先读[基准录制与比较](docs/agents/benchmarks.md)。评估同步扫描时再对照[同步扫描报告](docs/reports/2026-09-21-scan/README.md)。用 `gh` 管理项目 GitHub Issues。
 
 ## 代码探索
 
-- 优先用 CodeGraph 理解代码结构、定位符号和追踪调用关系。`rg` 和直接阅读源码仅用于补充或核实。
-- 缺少索引时可直接建索引。索引过期或结果不完整时可强制同步。
-- 若 CodeGraph 的 MCP 工具和 CLI 均不可用，先询问用户是否安装并使用，获同意后再安装。
-- MCP 用 `codegraph_explore` 或 `codegraph_node`。CLI 用 `codegraph explore "<问题或符号>"` 或 `codegraph node <符号或文件>`。
+- 优先用 CodeGraph 定位代码和调用关系，`rg` 与源码阅读仅作补充核实。可建缺失索引，过期或不完整时可强制同步。MCP 和 CLI 均不可用时，先询问用户是否安装并使用，获同意后再安装。
 
 ## 实现边界
 
